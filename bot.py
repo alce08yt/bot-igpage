@@ -358,4 +358,184 @@ def slide_story(item, issue, n, tot):
         y += 210 + 38
     d.text((X0, y), "THE STORY", font=font(28, True), fill=PURPLE)
     y += 58
-   
+    sents = sentences(item["riassunto"]) or [item["riassunto"][:400]]
+    size = 38
+    while size > 26:  # shrink until all points fit above the footer
+        h = sum(len(wrap_px(s, font(size), W0 - 50)) * int(size * 1.3) + 26 for s in sents)
+        if y + h < 925:
+            break
+        size -= 2
+    for s in sents:
+        d.rectangle([X0, y + int(size * 0.35), X0 + 14, y + int(size * 0.35) + 14], fill=PURPLE)
+        y = draw_text(d, s, X0 + 40, y, W0 - 50, size, size, 8) + 26
+    chrome(img, "NEWS" if not item.get("fatto") else "STORY", issue, n, tot)
+    return img
+
+
+def slide_details(item, issue, n, tot, data_txt):
+    img = background()
+    d = ImageDraw.Draw(img)
+    d.text((X0, 215), "THE DETAILS", font=font(28, True), fill=PURPLE)
+    rows = [("TYPE", kind_of(item))]
+    art = artists_in(item)
+    if art:
+        rows.append(("ARTISTS", ", ".join(art)))
+    if data_txt:
+        rows.append(("DATE", data_txt))
+    rows.append(("SOURCE", item["fonte"] or "Not listed"))
+    if item.get("img"):
+        rows.append(("PHOTO", "Courtesy of " + (item["fonte"] or "the source")))
+    y = 285
+    for k, v in rows:
+        d.line([X0, y - 14, X0 + W0, y - 14], fill=(60, 45, 95), width=1)
+        d.text((X0, y + 6), k, font=font(22, True), fill=GREY)
+        y = max(draw_text(d, v, X0 + 190, y, W0 - 190, 38, 26, 3, WHITE, True), y + 56) + 34
+    if item.get("link", "").startswith("http"):
+        d.text((X0, y + 10), "Full article: link in the caption.", font=font(28), fill=GREY)
+        y += 70
+    d.text((X0, 810), "Liked it?", font=font(40, True), fill=WHITE)
+    d.text((X0, 862), "Save it and share it with a friend.", font=font(28), fill=GREY)
+    chrome(img, "NEWS" if not item.get("fatto") else "STORY", issue, n, tot)
+    return img
+
+
+def make_slides(item, issue):
+    """Return the list of images (PIL) of the carousel: cover, story (if there is text), details."""
+    ha = has_summary(item)
+    tot = 3 if ha else 2
+    data_txt = item["data"].strftime("%d %b %Y") if item.get("data") else ""
+    slides = [slide_cover(item, issue, tot)]
+    if ha:
+        slides.append(slide_story(item, issue, 2, tot))
+    slides.append(slide_details(item, issue, tot, tot, data_txt))
+    return slides
+
+
+def caption(item):
+    c = f"{item['titolo']}\n\n"
+    if has_summary(item):
+        riass = item["riassunto"]
+        if len(riass) > 450:
+            riass = riass[:450].rsplit(" ", 1)[0] + "…"
+        c += riass + "\n\n"
+    c += f"Type: {kind_of(item)}"
+    art = artists_in(item)
+    if art:
+        c += " | Artists: " + ", ".join(art)
+    c += "\n\n"
+    if item.get("link", "").startswith("http"):
+        c += f"Source: {item['fonte']} - {item.get('link_vero') or item['link']}\n"
+    elif item.get("fonte"):
+        c += f"Source: {item['fonte']}\n"
+    if item.get("img"):
+        c += f"Photo: courtesy of {item['fonte']}\n"
+    tags = "#hardhouse #trance #psytrance #harddance #dj #edm #electronicmusic #clubbing #festival"
+    return c + "\n" + tags + "".join(" #" + re.sub(r"\W", "", a.lower()) for a in art)
+
+
+# ---------------------------------------------------------------- Instagram
+def ig(path, **data):
+    uid, tok = os.environ["IG_USER_ID"], os.environ["IG_ACCESS_TOKEN"]
+    r = requests.post(f"https://graph.facebook.com/v21.0/{uid}/{path}",
+                      data=dict(access_token=tok, **data), timeout=60)
+    r.raise_for_status()
+    return r.json()["id"]
+
+
+def wait_ready(cid):
+    tok = os.environ["IG_ACCESS_TOKEN"]
+    for _ in range(20):
+        s = requests.get(f"https://graph.facebook.com/v21.0/{cid}",
+                         params=dict(fields="status_code", access_token=tok), timeout=30).json()
+        if s.get("status_code") == "FINISHED":
+            return
+        if s.get("status_code") == "ERROR":
+            raise RuntimeError("Instagram rejected an image: " + str(s))
+        time.sleep(3)
+
+
+def publish_carousel(urls, text):
+    kids = []
+    for u in urls:
+        k = ig("media", image_url=u, is_carousel_item="true")
+        wait_ready(k); kids.append(k)
+    cid = ig("media", media_type="CAROUSEL", children=",".join(kids), caption=text)
+    wait_ready(cid)
+    return ig("media_publish", creation_id=cid)
+
+
+def pick_news(history):
+    feeds = list(CFG["feeds"])
+    for a in CFG.get("artisti_emergenti", []):   # one search per emerging artist you follow
+        feeds.append("https://news.google.com/rss/search?q=%22" + a.replace(" ", "+") + "%22+when%3A14d&hl=en-US&gl=US&ceid=US:en")
+    kws = list(CFG["parole_chiave"]) + list(CFG.get("artisti_emergenti", []))
+    ok = collect(feeds, kws, CFG["max_eta_giorni"], history)
+    return ok[0] if ok else None
+
+
+def pick_curiosity(history):
+    """Curiosity found online: articles from magazines about history, origins, records, 'did you know'..."""
+    ok = collect(CFG["feeds_curiosita"], CFG["parole_chiave"], CFG["max_eta_curiosita_giorni"],
+                 history, CFG["parole_curiosita"])
+    if ok:
+        c = ok[0]
+        c["fatto"] = True
+        return c
+    seen = {h["id"] for h in history}
+    for f in load(FACTS_PATH, []):
+        fid = "f" + hashlib.sha1(f["testo"].encode()).hexdigest()[:11]
+        if fid not in seen:
+            return dict(id=fid, titolo=f["testo"], riassunto="", link=f.get("fonte", ""),
+                        fonte=f.get("fonte", ""), fatto=True, data=None, foto="")
+    return None
+
+
+def post(item, history):
+    enrich(item)
+    print("Photo:", "found %dx%d" % item["img"].size if item["img"] else "none (text-only cover)",
+          "| text length:", len(item["riassunto"]))
+    issue = "%03d" % (len(history) + 1)
+    slides = make_slides(item, issue)
+    names = []
+    os.makedirs(OUT_DIR, exist_ok=True)
+    for i, im in enumerate(slides, 1):
+        n = f"{item['id']}_{i}.jpg"
+        im.save(os.path.join(OUT_DIR, n), "JPEG", quality=92); names.append(n)
+    text = caption(item)
+    print("--- POST (%d slides) ---\n%s\n------------" % (len(names), text))
+    entry = dict(id=item["id"], titolo=item["titolo"], data=dt.date.today().isoformat(), pubblicato=False)
+    if CFG["pubblica"]:
+        repo, branch = os.environ["GITHUB_REPOSITORY"], os.environ.get("GITHUB_REF_NAME", "main")
+        add = " ".join("docs/cards/" + n for n in names)
+        os.system("git config user.email bot@users.noreply.github.com && git config user.name fanpage-bot && "
+                  f"git add {add} && git commit -m 'card {item['id']}' && git push")
+        time.sleep(10)  # wait until GitHub serves the files
+        urls = [f"https://raw.githubusercontent.com/{repo}/{branch}/docs/cards/{n}" for n in names]
+        entry["post_id"] = publish_carousel(urls, text)
+        entry["pubblicato"] = True
+        print("Published:", entry["post_id"])
+    else:
+        print("Test mode: nothing published (config.json -> pubblica: false). Images in", OUT_DIR)
+    history.append(entry)
+    json.dump(history, open(HIST_PATH, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+
+
+def main():
+    history = load(HIST_PATH, [])
+    # 1) EVERY day: the news (the page is built on news)
+    news = pick_news(history)
+    if news:
+        post(news, history)
+    else:
+        print("No new news today.")
+    # 2) only on some days of the week (config: giorni_curiosita, 0=Mon ... 6=Sun): one extra curiosity post
+    if dt.date.today().weekday() in CFG.get("giorni_curiosita", []):
+        fact = pick_curiosity(history)
+        if fact:
+            post(fact, history)
+        else:
+            print("No new curiosity found today.")
+
+
+if __name__ == "__main__":
+    main()
