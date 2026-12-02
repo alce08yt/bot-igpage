@@ -4,7 +4,7 @@ Run: python bot.py   (publishes only if config.json has "pubblica": true)
 All text on the images and in the caption is in English.
 """
 import json, os, re, io, time, base64, hashlib, html, random, datetime as dt
-from urllib.parse import urlparse
+from urllib.parse import urlparse, parse_qs, quote_plus
 import xml.etree.ElementTree as ET
 from email.utils import parsedate_to_datetime
 import requests
@@ -84,7 +84,15 @@ def read_feed(url):
         fonte = clean(it.findtext("source")) or canale   # Google News puts the outlet in <source>
         if it.findtext("source") and titolo.endswith(" - " + fonte):
             titolo = titolo[: -len(fonte) - 3]
-        items.append(dict(titolo=titolo, link=(it.findtext("link") or "").strip(),
+        link = (it.findtext("link") or "").strip()
+        if "bing.com/news/apiclick" in link:   # Bing News: the real article address is inside the link
+            real = parse_qs(urlparse(link).query).get("url")
+            if real:
+                link = real[0]
+            for el in it:
+                if el.tag.split("}")[-1].lower() == "source" and (el.text or "").strip():
+                    fonte = clean(el.text)
+        items.append(dict(titolo=titolo, link=link,
                           riassunto=clean(it.findtext("description")), data=d, fonte=fonte, foto=feed_image(it)))
     return items
 
@@ -97,8 +105,8 @@ def collect(feeds, keywords, max_days, history, extra_words=None):
     cands = []
     ok_feeds = 0
     for url in feeds:
-        if "news.google.com" in url:
-            time.sleep(3)   # be gentle: Google News throttles quick repeated requests
+        if "news.google.com" in url or "bing.com" in url:
+            time.sleep(3 if "google" in url else 1)   # be gentle: Google News throttles quick repeated requests
         try:
             cands += read_feed(url)
             ok_feeds += 1
@@ -158,6 +166,7 @@ def real_url(link):
         r = gnewsdecoder(link, interval=1)
         if r.get("status") and r.get("decoded_url"):
             return r["decoded_url"]
+        print("Google News link not decoded:", str(r.get("message", r))[:80])
     except Exception as e:
         print("Google News link not opened:", e)
     return ""
@@ -870,6 +879,9 @@ def pick_news(history):
     feeds = list(CFG["feeds"])
     for a in CFG.get("artisti_emergenti", []):   # one search per emerging artist you follow
         feeds.append("https://news.google.com/rss/search?q=%22" + a.replace(" ", "+") + "%22+when%3A14d&hl=en-US&gl=US&ceid=US:en")
+    # Bing News searches: their links hold the real article address, so the article can be opened (Google News links often cannot)
+    for q in ["hard house", "hard dance", "trance music", "trance DJ", "psytrance", "uplifting trance", "hard trance"] + list(CFG.get("artisti_emergenti", [])):
+        feeds.append("https://www.bing.com/news/search?q=" + quote_plus(q) + "&format=rss&setlang=en-US")
     kws = list(CFG["parole_chiave"]) + list(CFG.get("artisti_emergenti", []))
     return collect(feeds, kws, CFG["max_eta_giorni"], history)
 
