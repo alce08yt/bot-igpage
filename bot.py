@@ -308,6 +308,7 @@ def enrich(item):
     """Adds item['imgs'] (list of PIL photos, best first), item['img'] (the first one or None), item['paras'], item['quotes']
     and a longer summary taken from the article page (with credit)."""
     item["img"], item["imgs"], item["img_urls"], item["paras"], item["quotes"] = None, [], [], [], []
+    item["riassunto"] = strip_css(item.get("riassunto", ""))   # no website code in the text
     url = real_url(item.get("link", ""))
     page = fetch_page(url) if url else ""
     if page:
@@ -317,12 +318,13 @@ def enrich(item):
     item["imgs"], item["img_urls"] = download_photos(cand)
     item["img"] = item["imgs"][0] if item["imgs"] else None
     if page:
-        desc = clean(meta(page, "og:description", "description"))
+        desc = strip_css(clean(meta(page, "og:description", "description")))
         if "<p" in page.lower():
             paras = [clean(p) for p in re.findall(r"<p[^>]*>(.*?)</p>", page, re.S | re.I)]
         else:   # reader (markdown) text
             paras = [clean(re.sub(r"\[([^\]]*)\]\([^)]*\)", r"\1", l)) for l in page.splitlines() if not l.lstrip().startswith(("!", "#", "[", "Title:", "URL"))]
-        paras = [p for p in paras if len(p) > 70 and not re.search(r"cookie|subscribe|newsletter|all rights reserved", p, re.I)]
+        paras = [strip_css(p) for p in paras]   # drop website code inside article paragraphs
+        paras = [p for p in paras if len(p) > 70 and not is_css(p) and not re.search(r"cookie|subscribe|newsletter|all rights reserved", p, re.I)]
         item["paras"] = paras[:25]
         item["testo"] = " ".join(paras[:14])[:7000]   # longer text for the journalist step
         item["quotes"] = find_quotes(paras[:25])
@@ -463,7 +465,7 @@ def artists_in(item):
 
 
 def sentences(text, n=4, max_chars=560):
-    parts = [s.strip() for s in re.split(r"(?<=[.!?])\s+", text) if len(s.strip()) > 25]
+    parts = [s.strip() for s in re.split(r"(?<=[.!?])\s+", text) if len(s.strip()) > 25 and not is_css(s)]
     out, tot = [], 0
     for s in parts:
         if tot + len(s) > max_chars and out:
@@ -557,12 +559,14 @@ def draw_text(d, testo, x, y, maxw, size_max, size_min, max_righe, colore=WHITE,
     return y
 
 
-def fit_photo(im, w, h):
-    """Crop the photo to w x h (centre, slightly high so faces stay in)."""
+def fit_photo(im, w, h, focus_y=0.35):
+    """Crop the photo to w x h. focus_y = vertical point of the photo to keep in the middle of the crop
+    (0 = top edge, 1 = bottom edge): 0.35 normally, 0.15 for low strips so heads and faces stay in."""
     r = max(w / im.width, h / im.height)
     im = im.resize((int(im.width * r) + 1, int(im.height * r) + 1), Image.LANCZOS)
     x = (im.width - w) // 2
-    y = int((im.height - h) * 0.35)
+    y = int(focus_y * im.height - h / 2)
+    y = max(0, min(im.height - h, y))
     return im.crop((x, y, x + w, y + h))
 
 
@@ -659,6 +663,156 @@ QUESTIONS = {"New music": "Have you heard it yet? Tell us your favourite moment.
              "News": "What do you make of this? Tell us below."}
 
 
+CSS_MARKS = ("{", "}", "@media", "px;", ";}")
+
+
+def is_css(t):
+    """True if the text looks like style code from a website (e.g. '.tdi_15{min-height:0}')."""
+    t = t or ""
+    return any(m in t for m in CSS_MARKS) or bool(re.search(r"[.#][\w-]+\s*\{", t))
+
+
+def strip_css(text):
+    """Remove every sentence that looks like website code. The rest of the text stays."""
+    parts = re.split(r"(?<=[.!?])\s+", text or "")
+    return " ".join(p for p in parts if not is_css(p)).strip()
+
+
+LOW_STRIP = 260   # photo strips this low (or lower) need the focus high up, so heads stay in
+
+
+def pick_wide(item):
+    """Index of the widest photo (width / height), the best one for a low strip. None if there are no photos."""
+    imgs = item.get("imgs") or []
+    return max(range(len(imgs)), key=lambda k: imgs[k].width / imgs[k].height) if imgs else None
+
+
+def gemini_focus(im):
+    """Optional: ask Gemini at which vertical point (0-1) the faces are. Returns a number 0.05-0.6 or None. Never stops the bot."""
+    key = os.environ.get("GEMINI_API_KEY", "").strip()
+    if not key:
+        return None
+    try:
+        t = im.copy()
+        t.thumbnail((640, 640))
+        buf = io.BytesIO()
+        t.save(buf, "JPEG", quality=80)
+        prompt = ("Look at this photo. At what vertical position (0 = top edge, 1 = bottom edge) are the faces of the people? "
+                  "With several people, give the average position of their faces. If there are no faces, give the position of the main subject. "
+                  'Return JSON only: {"focus_y": number}')
+        model = CFG.get("modello_gemini", "gemini-2.5-flash")
+        r = requests.post("https://generativelanguage.googleapis.com/v1beta/models/%s:generateContent" % model,
+                          params={"key": key}, timeout=30,
+                          json={"contents": [{"parts": [{"text": prompt},
+                                                        {"inline_data": {"mime_type": "image/jpeg", "data": base64.b64encode(buf.getvalue()).decode()}}]}],
+                                "generationConfig": {"responseMimeType": "application/json", "temperature": 0}})
+        r.raise_for_status()
+        v = float(json.loads(r.json()["candidates"][0]["content"]["parts"][0]["text"])["focus_y"])
+        return max(0.05, min(0.6, v))
+    except Exception as e:
+        print("Gemini focus failed, using the rules:", e)
+        return None
+
+
+STORY_TOP = 200
+
+
+STORY_BOTTOM = 880
+
+
+def story_text_h(sents, size):
+    """Height of the points of the summary page (same rules as the drawing)."""
+    return sum(min(6, len(wrap_px(s, font(size), W0 - 50))) * int(size * 1.3) + 22 for s in sents)
+
+
+def plan_story(item):
+    """Layout agent, page 2: measures the text and chooses photo height and text size.
+    Little text -> taller photo (up to 520 px) and bigger text (up to 52 px, 60 px if there is only one sentence).
+    A lot of text -> as before (34 px, photo 190-340 px). Rule: the empty space under the text is at most 15% of the page area."""
+    sents = list(item.get("pts") or sentences(item["riassunto"]) or [item["riassunto"][:400]])[:4]
+    area, head = STORY_BOTTOM - STORY_TOP, 40 + 58
+
+    def room(sz, ss):
+        return area - head - story_text_h(ss, sz)
+
+    def empty(sz, ss, ph):
+        return area - (ph + head + story_text_h(ss, sz))
+
+    size = 34
+    while room(size, sents) < 190 and size > 26:
+        size -= 2
+    while room(size, sents) < 150 and len(sents) > 2:
+        sents = sents[:-1]
+    little = size == 34 and story_text_h(sents, 34) < 0.5 * (area - 340 - head)   # fills less than half of the space under the photo
+    variant = "standard (a lot of text)"
+    if little:
+        variant = "little text: taller photo + bigger text"
+        top_size = 60 if len(sents) == 1 else 52
+        for sz in range(34, top_size + 1, 2):
+            if room(sz, sents) >= 260:
+                size = sz
+        ph = max(130, min(room(size, sents), 520))
+    else:
+        ph = max(130, min(room(size, sents), 340))
+    if empty(size, sents, ph) > 0.15 * area:        # too much black: first a bigger photo, then bigger text
+        ph = max(130, min(room(size, sents), 520))
+        variant += " + photo enlarged"
+        if empty(size, sents, ph) > 0.15 * area:
+            best = (empty(size, sents, ph), size, ph)
+            for sz in range(size + 2, (60 if len(sents) == 1 else 52) + 1, 2):
+                if room(sz, sents) < 190:
+                    break
+                p = max(130, min(room(sz, sents), 520))
+                e = empty(sz, sents, p)
+                if e < best[0]:
+                    best = (e, sz, p)
+            _, size, ph = best
+            variant += " + text enlarged"
+    return dict(variant=variant, font=size, photo_h=ph, points=len(sents), sents=sents,
+                empty_px=empty(size, sents, ph), empty_pct=round(100 * empty(size, sents, ph) / area, 1))
+
+
+def slide_kinds(item):
+    """Which pages the carousel has: cover, story, quote (only if real), detail (only if useful), final."""
+    ha = has_summary(item)
+    return (["cover"] + (["story"] if ha else []) + (["quote"] if ha and item.get("quotes") else [])
+            + (["detail"] if ha and item.get("detail") else []) + ["final"])
+
+
+def layout_agent(item, plan_kinds):
+    """Layout agent: runs after the journalist and before make_slides. Measures text and photos and decides, page by page,
+    how to lay it out (sizes, which photo, where to keep the focus). The choices go in item['layout'] and in the dossier (.json)."""
+    focus = {}
+    slots = {"story": 1, "quote": 2, "detail": 3, "final": 0}
+    heights = {"quote": 230, "detail": 280, "final": LOW_STRIP}
+
+    def photo(kind, h):
+        imgs = item.get("imgs") or []
+        if not imgs:
+            return dict(photo_index=None, note="no photo: sober graphic")
+        low = h <= LOW_STRIP
+        k = pick_wide(item) if low else slots[kind] % len(imgs)
+        if k not in focus:
+            focus[k] = gemini_focus(imgs[k])
+        f, how = (0.15 if low else 0.35), ("rule: low strip, focus high" if low else "rule: normal")
+        if focus[k] is not None:
+            f, how = focus[k], "Gemini: faces at this height"
+        return dict(photo_index=k, photo_ratio=round(imgs[k].width / imgs[k].height, 2), focus_y=round(f, 2), focus_how=how)
+
+    lay = {}
+    for kind in plan_kinds:
+        if kind == "cover":
+            lay["cover"] = dict(note="whole page headline, photo darkened behind it")
+        elif kind == "story":
+            p = plan_story(item)
+            lay["story"] = dict(p, **photo("story", p["photo_h"]))
+        else:
+            lay[kind] = dict(photo_h=heights[kind], **photo(kind, heights[kind]))
+    item["layout"] = lay
+    print("Layout agent:", {k: (v.get("variant") or "photo %s" % v.get("photo_h", "")) for k, v in lay.items()})
+    return lay
+
+
 def pick(item, i):
     """Photo number i of the news (cycles if there are fewer). Returns (photo, address) or (None, "")."""
     imgs, urls = item.get("imgs") or [], item.get("img_urls") or []
@@ -685,11 +839,20 @@ def motif(img, d, item, x, y, w, h):
     d.text((x + 22, y + 16), label, font=font(size, True), fill=PURPLE)
 
 
-def visual(img, d, item, idx, x, y, w, h):
-    """The picture area of a page: a photo from the news, or the sober graphic. Returns info for the dossier."""
+def visual(img, d, item, idx, x, y, w, h, lay=None):
+    """The picture area of a page: a photo from the news, or the sober graphic. Returns info for the dossier.
+    lay = the choices of the layout agent (which photo, where the focus is)."""
+    lay = lay or {}
     im, url = pick(item, idx)
+    focus = 0.15 if h <= LOW_STRIP else 0.35
+    if h <= LOW_STRIP and pick_wide(item) is not None:
+        im, url = pick(item, pick_wide(item))
+    if lay.get("photo_index") is not None and item.get("imgs"):
+        k = lay["photo_index"] % len(item["imgs"])
+        im, url = pick(item, k)
+        focus = lay.get("focus_y", focus)
     if im is not None:
-        img.paste(fit_photo(im, w, h), (x, y))
+        img.paste(fit_photo(im, w, h, focus), (x, y))
         d.rectangle([x, y, x + w, y + h], outline=PURPLE, width=2)
         credit(img, d, x + 2, y + h - 2, "Photo: " + (item.get("fonte") or "source"))
         return dict(type="photo", photo_url=url, credit="Photo: courtesy of " + (item.get("fonte") or "the source"), article=item.get("link_vero") or item.get("link", ""))
@@ -705,7 +868,7 @@ def slide_detail(item, issue, n, tot, idx):
     """One useful extra detail: context or a checked curiosity (only made when there is one)."""
     img = background()
     d = ImageDraw.Draw(img)
-    info = visual(img, d, item, idx, X0, 215, W0, 280)
+    info = visual(img, d, item, idx, X0, 215, W0, 280, (item.get("layout") or {}).get("detail"))
     y = 540
     tag(d, X0, y, "DID YOU KNOW" if item.get("fatto") else "CONTEXT")
     y += 70
@@ -715,51 +878,48 @@ def slide_detail(item, issue, n, tot, idx):
 
 
 def slide_final(item, issue, n, tot, idx):
-    """Last page: main source in short form + one simple question for the audience."""
+    """Last page: main source in short form + one simple question for the audience. Photo strip 260 px (heads stay in)."""
     img = background()
     d = ImageDraw.Draw(img)
-    info = visual(img, d, item, idx, X0, 215, W0, 170)
-    y = 410
+    lay = (item.get("layout") or {}).get("final") or {}
+    sh = lay.get("photo_h", LOW_STRIP)
+    info = visual(img, d, item, idx, X0, 215, W0, sh, lay)
+    y = 215 + sh + 22
     d.text((X0, y), "SOURCE", font=font(26, True), fill=PURPLE)
-    y += 42
+    y += 38
     outlet = item.get("fonte") or "HRTZ CULTURE archive"
-    size = 56
+    size = 48
     while size > 30 and font(size, True).getlength(outlet) > W0:
         size -= 2
     d.text((X0, y), outlet, font=font(size, True), fill=WHITE)
-    y += int(size * 1.25)
+    y += int(size * 1.2)
     link = item.get("link_vero") or item.get("link", "")
     dom = urlparse(link).netloc.replace("www.", "") if link.startswith("http") and "news.google.com" not in link else ""
     if dom:
-        d.text((X0, y), dom, font=font(26), fill=GREY)
-        y += 40
-    y += 20
+        d.text((X0, y), dom, font=font(24), fill=GREY)
+        y += 34
+    y += 14
     d.line([X0, y, X0 + W0, y], fill=(60, 45, 95), width=1)
-    y += 24
+    y += 18
     tag(d, X0, y, "YOUR TAKE")
-    y += 62
-    draw_text(d, item["question"], X0, y, W0, 46, 30, 4, WHITE, True, 1.22)
+    y += 54
+    qs = 44                                        # the question takes the space that is left, never goes under the footer
+    while qs > 28 and len(wrap_px(item["question"], font(qs, True), W0)) * int(qs * 1.2) > 925 - y:
+        qs -= 2
+    draw_text(d, item["question"], X0, y, W0, qs, qs, max(1, (925 - y) // int(qs * 1.2)), WHITE, True, 1.2)
     chrome(img, label_of(item), issue, n, tot)
     return img, dict(kind="source_and_question", text=dict(source=outlet, link=link, question=item["question"]),
-                     image=info, layout="picture strip on top, source, tag YOUR TAKE and the question")
+                     image=info, layout="picture strip on top (%d px), source, tag YOUR TAKE and the question" % sh)
 
 
 def slide_story(item, issue, n, tot, idx):
-    """Summary page: a picture and the main points, in short clear sentences."""
+    """Summary page: a picture and the main points, in short clear sentences. The layout agent chose the sizes."""
     img = background()
     d = ImageDraw.Draw(img)
-    sents = list(item.get("pts") or sentences(item["riassunto"]) or [item["riassunto"][:400]])[:4]
-    top, bottom = 200, 880
-    size = 34
-
-    def room_for(sz, ss):
-        return bottom - top - 40 - 58 - sum(len(wrap_px(s, font(sz), W0 - 50)) * int(sz * 1.3) + 22 for s in ss)
-    while room_for(size, sents) < 190 and size > 26:
-        size -= 2
-    while room_for(size, sents) < 150 and len(sents) > 2:
-        sents = sents[:-1]
-    ph_h = max(130, min(room_for(size, sents), 340))
-    info = visual(img, d, item, idx, X0, top, W0, ph_h)
+    lay = (item.get("layout") or {}).get("story") or plan_story(item)
+    sents, size, ph_h = lay.get("sents") or plan_story(item)["sents"], lay["font"], lay["photo_h"]
+    top = STORY_TOP
+    info = visual(img, d, item, idx, X0, top, W0, ph_h, lay)
     y = top + ph_h + 40
     d.text((X0, y), "THE STORY", font=font(28, True), fill=PURPLE)
     y += 58
@@ -777,7 +937,7 @@ def slide_quote(item, issue, n, tot, idx):
     d = ImageDraw.Draw(img)
     q = item["quotes"][0]
     y = 215
-    info = visual(img, d, item, idx, X0, y, W0, 230)
+    info = visual(img, d, item, idx, X0, y, W0, 230, (item.get("layout") or {}).get("quote"))
     y += 270
     d.text((X0, y - 20), "“", font=font(150, True), fill=PURPLE)
     y += 100
@@ -796,9 +956,7 @@ def slide_quote(item, issue, n, tot, idx):
 def make_slides(item, issue):
     """Carousel: 1 headline, 2 summary, 3 quote (only if real and with a named speaker), 4 context (only if useful), last: source + question.
     Returns (images, plan). The plan is saved as the dossier of the post."""
-    ha = has_summary(item)
-    kinds = (["cover"] + (["story"] if ha else []) + (["quote"] if ha and item.get("quotes") else [])
-             + (["detail"] if ha and item.get("detail") else []) + ["final"])
+    kinds = slide_kinds(item)
     tot = len(kinds)
     out, plan = [], []
     for i, k in enumerate(kinds, 1):
@@ -825,10 +983,10 @@ def make_slides(item, issue):
 
 def caption(item):
     c = f"{item.get('h') or item['titolo']}\n\n"
-    if item.get("cap"):
+    riass = strip_css(" ".join(item.get("pts") or []) or item["riassunto"])   # never website code in the caption
+    if item.get("cap") and not is_css(item["cap"]):
         c += item["cap"] + "\n\n"
-    elif has_summary(item):
-        riass = " ".join(item.get("pts") or []) or item["riassunto"]
+    elif has_summary(item) and riass:
         if len(riass) > 450:
             riass = riass[:450].rsplit(" ", 1)[0] + "…"
         c += riass + "\n\n"
@@ -841,6 +999,7 @@ def caption(item):
         c += f"Photos: courtesy of {item['fonte']}\n"
     tags = "#hardhouse #trance #psytrance #harddance #dj #edm #electronicmusic #clubbing #festival"
     art = artists_in(item)
+    c = "\n".join(ln for ln in c.split("\n") if not is_css(ln))   # last safety net
     return c + "\n" + tags + "".join(" #" + re.sub(r"\W", "", a.lower()) for a in art)
 
 
@@ -922,6 +1081,7 @@ def post(item, history):
     print("Photo:", "found %dx%d" % item["img"].size if item["img"] else "none (text-only cover)",
           "| text length:", len(item["riassunto"]))
     issue = "%03d" % (len(history) + 1)
+    layout_agent(item, slide_kinds(item))
     slides, plan = make_slides(item, issue)
     names = []
     os.makedirs(OUT_DIR, exist_ok=True)
@@ -931,7 +1091,7 @@ def post(item, history):
     text = caption(item)
     dossier = dict(id=item["id"], issue=issue, date=dt.date.today().isoformat(), source=item.get("fonte"),
                    article=item.get("link_vero") or item.get("link", ""), published_date=str(item.get("data") or ""),
-                   slides=plan, caption=text)
+                   slides=plan, layout=item.get("layout"), caption=text)
     json.dump(dossier, open(os.path.join(OUT_DIR, item["id"] + ".json"), "w", encoding="utf-8"), ensure_ascii=False, indent=1)
     print("Dossier saved:", item["id"] + ".json", "| slides:", " / ".join(p["kind"] for p in plan))
     print("--- POST (%d slides) ---\n%s\n------------" % (len(names), text))
