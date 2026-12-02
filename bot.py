@@ -8,7 +8,7 @@ from urllib.parse import urlparse, parse_qs, quote_plus
 import xml.etree.ElementTree as ET
 from email.utils import parsedate_to_datetime
 import requests
-from PIL import Image, ImageDraw, ImageFont, ImageFilter, ImageChops
+from PIL import Image, ImageDraw, ImageFont, ImageFilter, ImageChops, ImageStat
 
 BASE = os.path.dirname(os.path.abspath(__file__))
 CFG = json.load(open(os.path.join(BASE, "config.json"), encoding="utf-8"))
@@ -34,10 +34,47 @@ def load(path, default):
         return default
 
 
+FONT_URLS = {   # Russo One (angular, heavy: headlines) + Chakra Petch (techno, readable: body text). Open licence (OFL), from Google Fonts on GitHub.
+    "RussoOne-Regular.ttf": "https://raw.githubusercontent.com/google/fonts/main/ofl/russoone/RussoOne-Regular.ttf",
+    "ChakraPetch-Regular.ttf": "https://raw.githubusercontent.com/google/fonts/main/ofl/chakrapetch/ChakraPetch-Regular.ttf",
+}
+FONT_DIR = os.path.join(BASE, "assets", "fonts")
+_FONT_CACHE = {}
+
+
+def ensure_fonts():
+    """Downloads the two theme fonts once (kept in assets/fonts). If it fails, the old fonts are used and the log says so."""
+    os.makedirs(FONT_DIR, exist_ok=True)
+    ok = True
+    for name, url in FONT_URLS.items():
+        p = os.path.join(FONT_DIR, name)
+        if os.path.exists(p) and os.path.getsize(p) > 20000:
+            continue
+        try:
+            r = requests.get(url, headers=UA, timeout=25)
+            if r.status_code == 200 and len(r.content) > 20000:
+                open(p, "wb").write(r.content)
+            else:
+                ok = False
+        except Exception as e:
+            ok = False
+            print("Font download failed:", str(e)[:80])
+    print("Fonts:", "Russo One + Chakra Petch" if ok else "NOT downloaded, using the fallback fonts")
+    return ok
+
+
 def font(size, bold=False):
-    for f in (FONT_BOLD if bold else FONT_REG):
+    key = (size, bold)
+    if key in _FONT_CACHE:
+        return _FONT_CACHE[key]
+    theme = os.path.join(FONT_DIR, "RussoOne-Regular.ttf" if bold else "ChakraPetch-Regular.ttf")
+    for f in [theme] + (FONT_BOLD if bold else FONT_REG):
         if os.path.exists(f):
-            return ImageFont.truetype(f, size)
+            try:
+                _FONT_CACHE[key] = ImageFont.truetype(f, size)
+                return _FONT_CACHE[key]
+            except Exception:
+                continue
     return ImageFont.load_default()
 
 
@@ -182,25 +219,78 @@ def meta(page, *names):
     return ""
 
 
+MIN_SHORT, MIN_LONG, MIN_SHARP = 700, 1000, 90   # quality gate: the photo is the whole page, so small or soft photos are dropped
+
+
+def sharpness(im):
+    """Variance of the edges at a fixed size: blurred / upscaled / soft photos score low (below ~90)."""
+    g = im.convert("L")
+    g.thumbnail((800, 800))
+    e = g.filter(ImageFilter.Kernel((3, 3), [0, -1, 0, -1, 4, -1, 0, -1, 0], 1, 128))
+    return ImageStat.Stat(e).var[0]
+
+
+def gemini_quality(im):
+    """Optional: Gemini looks at the photo and rejects watermarks, stock overlays, text/logo banners, collages, blur, artefacts.
+    Returns (ok, reason). Without key or on any error: (True, '') so the bot never stops."""
+    key = os.environ.get("GEMINI_API_KEY", "").strip()
+    if not key:
+        return True, ""
+    try:
+        t = im.copy()
+        t.thumbnail((900, 900))
+        buf = io.BytesIO()
+        t.save(buf, "JPEG", quality=85)
+        prompt = ("Judge this photo for use as a full-screen background of a premium music-news Instagram post. "
+                  "Say ok=false if ANY of these is true: visible watermark or stock-agency mark (Getty, Shutterstock, Alamy, ...); "
+                  "text, logo, banner or caption burned into the picture; it is a collage, screenshot, flyer or poster; "
+                  "blurry, pixelated or heavily compressed; very dark or washed out with no clear subject; faces badly cropped. "
+                  'Return JSON only: {"ok": true|false, "reason": "max 8 words"}')
+        model = CFG.get("modello_gemini", "gemini-2.5-flash")
+        r = requests.post("https://generativelanguage.googleapis.com/v1beta/models/%s:generateContent" % model,
+                          params={"key": key}, timeout=30,
+                          json={"contents": [{"parts": [{"text": prompt},
+                                                        {"inline_data": {"mime_type": "image/jpeg", "data": base64.b64encode(buf.getvalue()).decode()}}]}],
+                                "generationConfig": {"responseMimeType": "application/json", "temperature": 0}})
+        r.raise_for_status()
+        out = json.loads(r.json()["candidates"][0]["content"]["parts"][0]["text"])
+        return bool(out.get("ok", True)), str(out.get("reason", ""))[:60]
+    except Exception as e:
+        print("Gemini quality check failed, skipped:", str(e)[:80])
+        return True, ""
+
+
 def download_photo(url):
-    """Download a photo and keep it only if it is big enough to look good (min 600 px wide)."""
+    """Download a photo and keep it only if it is good enough for a full-page background:
+    big (short side >= 700 px, long side >= 1000 px), not a banner, sharp, and (with Gemini) without watermarks or text on it."""
     if not url.startswith("http"):
         return None
     try:
         r = requests.get(url, timeout=25, headers=UA)
         r.raise_for_status()
         im = Image.open(io.BytesIO(r.content)).convert("RGB")
-        if im.width >= 600 and im.height >= 300:
-            return im
     except Exception as e:
         print("Photo not usable:", url[:80], e)
-    return None
+        return None
+    short, long_ = min(im.size), max(im.size)
+    if short < MIN_SHORT or long_ < MIN_LONG or long_ / short > 2.6:
+        print("Photo dropped (size %dx%d):" % im.size, url[:70])
+        return None
+    sh = sharpness(im)
+    if sh < MIN_SHARP:
+        print("Photo dropped (soft/blurry, sharpness %d):" % sh, url[:70])
+        return None
+    ok, why = gemini_quality(im)
+    if not ok:
+        print("Photo dropped (Gemini: %s):" % why, url[:70])
+        return None
+    return im
 
 
 HDR = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36",
        "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8",
        "Accept-Language": "en-US,en;q=0.9"}
-BAD_IMG = re.compile(r"(logo|icon|avatar|sprite|banner|advert|/ads?/|pixel|tracking|placeholder|\.svg|\.gif|emoji|author|profile|gravatar|badge|button|share|newsletter)", re.I)
+BAD_IMG = re.compile(r"(getty|shutterstock|alamy|istock|depositphotos|dreamstime|123rf|watermark|[_-]wm[_.-]|/thumbs?/|thumbnail|[_-]small|-\d{2,3}x\d{2,3}\.|logo|icon|avatar|sprite|banner|advert|/ads?/|pixel|tracking|placeholder|\.svg|\.gif|emoji|author|profile|gravatar|badge|button|share|newsletter)", re.I)
 
 
 def ahash(im):
@@ -518,7 +608,7 @@ def chrome(img, label, issue, n, tot):
     """Header, footer and logo of the template."""
     d = ImageDraw.Draw(img)
     f = font(21)
-    d.text((97, 100), "CULTURE FEED // ISSUE No. %s" % issue, font=f, fill=WHITE)
+    d.text((97, 100), "CULTURE FEED // RADAR", font=f, fill=WHITE)
     t = "VOL. 01 // %s" % label.upper()
     d.text((S - 97 - 36 - d.textlength(t, font=f), 100), t, font=f, fill=WHITE)
     d.rectangle([S - 97 - 20, 103, S - 97, 123], fill=PURPLE)
@@ -631,7 +721,7 @@ def photo_page(item, idx, lay):
     if im is not None:
         ph = fit_photo(im, FX1 - FX0, FY1 - FY0, lay.get("focus_y", 0.3), lay.get("zoom", 1.0), lay.get("focus_x", 0.5))
         img.paste(darken(ph, 0.45, 0.6), (FX0, FY0))
-        info = dict(type="photo", photo_url=url, credit="Photo: courtesy of " + (item.get("fonte") or "the source"),
+        info = dict(type="photo", photo_url=url, credit="Photo: " + photo_credit(item),
                     article=item.get("link_vero") or item.get("link", ""), zoom=lay.get("zoom", 1.0))
         d = ImageDraw.Draw(img)
     else:
@@ -865,7 +955,7 @@ def visual(img, d, item, idx, x, y, w, h, lay=None):
         img.paste(fit_photo(im, w, h, focus), (x, y))
         d.rectangle([x, y, x + w, y + h], outline=PURPLE, width=2)
         credit(img, d, x + 2, y + h - 2, "Photo: " + (item.get("fonte") or "source"))
-        return dict(type="photo", photo_url=url, credit="Photo: courtesy of " + (item.get("fonte") or "the source"), article=item.get("link_vero") or item.get("link", ""))
+        return dict(type="photo", photo_url=url, credit="Photo: " + photo_credit(item), article=item.get("link_vero") or item.get("link", ""))
     motif(img, d, item, x, y, w, h)
     return dict(type="graphic", note="no authentic photo found: sober audio-bars graphic with the artist or the kind of news")
 
@@ -1002,7 +1092,7 @@ def make_slides(item, issue):
             im, url = pick(item, 0)
             sl = slide_cover(item, issue, tot)
             meta = dict(kind="headline", text=dict(headline=item.get("h") or item["titolo"], subtitle=item.get("sub", "")),
-                        image=(dict(type="photo", photo_url=url, credit="Photo: courtesy of " + (item.get("fonte") or "the source"))
+                        image=(dict(type="photo", photo_url=url, credit="Photo: " + photo_credit(item))
                                if im is not None else dict(type="template logo", note="no authentic photo found: logo and big headline")),
                         layout="headline big at the bottom, tag NEWS above it, photo darkened behind if there is one")
         elif k == "story":
@@ -1034,7 +1124,7 @@ def caption(item):
     elif item.get("fonte"):
         c += f"Source: {item['fonte']}\n"
     if item.get("imgs") or item.get("img"):
-        c += f"Photos: courtesy of {item['fonte']}\n"
+        c += "Photos: " + photo_credit(item) + "\n"
     tags = "#hardhouse #trance #psytrance #harddance #dj #edm #electronicmusic #clubbing #festival"
     art = artists_in(item)
     c = "\n".join(ln for ln in c.split("\n") if not is_css(ln))   # last safety net
@@ -1100,6 +1190,174 @@ def pick_curiosity(history):
     return None
 
 
+WIKI_UA = {"User-Agent": "HRTZ-CULTURE-bot/1.0 (https://github.com/alce08yt/bot-igpage; Instagram news page) python-requests"}
+NAME_STOP = set("""team up new out now drops drop announces announce releases release returns return joins join reveals reveal
+launches launch debut debuts unveils unveil shares share premieres premiere tour festival line-up lineup tickets album single
+ep remix music track tracks video watch listen the a an and for with on at in of to from by is are has have will this that
+his her their they after before first final official exclusive live set sets mix mixes label records record dj djs
+hard dance house trance techno psytrance brings revealed return returns return back big biggest massive
+january february march april may june july august september october november december""".split())
+NAME_JOIN = {"de", "van", "von", "der", "den", "la", "le", "di", "da", "du"}
+
+
+def norm_name(t):
+    import unicodedata
+    t = unicodedata.normalize("NFKD", t or "")
+    return re.sub(r"[^a-z0-9 ]", "", "".join(c for c in t if not unicodedata.combining(c)).lower()).strip()
+
+
+def regex_subjects(item):
+    """Fallback without Gemini: names of artists/places in the title (groups of capitalised words) + artists from the config."""
+    out = list(artists_in(item))
+    toks = re.findall(r"[A-Za-z0-9À-ÿ'’\-\.]+|[,&:;|]", item.get("titolo", ""))
+    group = []
+
+    def flush():
+        g = list(group)
+        while g and g[-1].lower() in NAME_JOIN:
+            g.pop()
+        words = [w for w in g if w.lower() not in NAME_JOIN]
+        if words and not all(w.lower() in NAME_STOP for w in words) and len(" ".join(g)) > 3:
+            while g and g[0].lower() in NAME_STOP:
+                g.pop(0)
+            name = " ".join(g).strip(" .,-")
+            if len(name) > 3 and name not in out:
+                out.append(name)
+        group.clear()
+
+    for w in toks:
+        if (w[:1].isupper() or w[:1].isdigit()) and w.lower() not in NAME_STOP:
+            group.append(w)
+        elif w.lower() in NAME_JOIN and group:
+            group.append(w)
+        else:
+            flush()
+    flush()
+    return out[:4]
+
+
+def subject_names(item):
+    """Who or what the news is about (artists first, then places/festivals/labels). Gemini if available, otherwise the title."""
+    key = os.environ.get("GEMINI_API_KEY", "").strip()
+    text = ((item.get("titolo") or "") + ". " + (item.get("testo") or item.get("riassunto") or ""))[:2500]
+    if key:
+        try:
+            prompt = ("From this news text list the 1 to 3 main subjects that a photo could show: DJs/artists/groups first, then festivals, clubs or labels. "
+                      "Use the exact names as written in the text, never invent. "
+                      'Return JSON only: {"subjects": ["name", ...]}\n\n' + text)
+            model = CFG.get("modello_gemini", "gemini-2.5-flash")
+            r = requests.post("https://generativelanguage.googleapis.com/v1beta/models/%s:generateContent" % model,
+                              params={"key": key}, timeout=30,
+                              json={"contents": [{"parts": [{"text": prompt}]}],
+                                    "generationConfig": {"responseMimeType": "application/json", "temperature": 0}})
+            r.raise_for_status()
+            subs = json.loads(r.json()["candidates"][0]["content"]["parts"][0]["text"]).get("subjects") or []
+            subs = [s.strip() for s in subs if isinstance(s, str) and 2 < len(s.strip()) < 60][:3]
+            if subs:
+                return subs
+        except Exception as e:
+            print("Gemini subjects failed, using the title:", e)
+    return regex_subjects(item)
+
+
+def deezer_photos(name):
+    """Official artist picture from Deezer (public search, no key). Only if the artist name matches exactly."""
+    out = []
+    try:
+        r = requests.get("https://api.deezer.com/search/artist", params={"q": name, "limit": 5}, headers=WIKI_UA, timeout=20)
+        for a in r.json().get("data", []):
+            if norm_name(a.get("name")) == norm_name(name):
+                u = a.get("picture_xl") or a.get("picture_big") or ""
+                if u and "/images/artist//" not in u:
+                    out.append((u, "Deezer"))
+                break
+    except Exception as e:
+        print("Deezer search failed:", str(e)[:80])
+    return out
+
+
+def commons_photos(name, want=3):
+    """Photos from Wikimedia Commons whose file name contains the whole name. Only free licences (CC / public domain)."""
+    out = []
+    try:
+        r = requests.get("https://commons.wikimedia.org/w/api.php", headers=WIKI_UA, timeout=25, params={
+            "action": "query", "generator": "search", "gsrsearch": name, "gsrnamespace": 6, "gsrlimit": 20, "prop": "imageinfo",
+            "iiprop": "url|size|extmetadata", "iiurlwidth": 1600, "format": "json"})
+        pages = sorted((r.json().get("query", {}).get("pages", {})).values(), key=lambda p: p.get("index", 99))
+        toks = [t for t in norm_name(name).split() if len(t) >= 3]
+        for p in pages:
+            title = norm_name(p.get("title", "").replace("File:", ""))
+            ii = (p.get("imageinfo") or [{}])[0]
+            meta_ = ii.get("extmetadata") or {}
+            lic = (meta_.get("LicenseShortName") or {}).get("value", "")
+            url = ii.get("thumburl") or ii.get("url") or ""
+            if not toks or not all(t in title for t in toks):
+                continue
+            if not re.search(r"\.(jpe?g|png)$", ii.get("url", ""), re.I) or re.search(r"logo|poster|flyer|map|signature|cover|album", title):
+                continue
+            if ii.get("width", 0) < 900 or not re.match(r"(CC|Public domain|PD)", lic, re.I):
+                continue
+            who = clean((meta_.get("Artist") or {}).get("value", ""))[:40]
+            out.append((url, "Wikimedia Commons%s (%s)" % (" / " + who if who else "", lic)))
+            if len(out) >= want:
+                break
+    except Exception as e:
+        print("Commons search failed:", str(e)[:80])
+    return out
+
+
+def wikipedia_photo(name):
+    """Main picture of the Wikipedia page about the subject, if the page title matches the name."""
+    try:
+        r = requests.get("https://en.wikipedia.org/w/api.php", headers=WIKI_UA, timeout=20, params={
+            "action": "query", "generator": "search", "gsrsearch": name, "gsrlimit": 3, "prop": "pageimages|description",
+            "piprop": "original", "format": "json"})
+        pages = sorted((r.json().get("query", {}).get("pages", {})).values(), key=lambda p: p.get("index", 99))
+        toks = [t for t in norm_name(name).split() if len(t) >= 3]
+        for p in pages:
+            if toks and all(t in norm_name(p.get("title", "")) for t in toks) and (p.get("original") or {}).get("source"):
+                u = p["original"]["source"]
+                if re.search(r"\.(jpe?g|png)$", u, re.I):
+                    return [(u, "Wikipedia")]
+    except Exception as e:
+        print("Wikipedia search failed:", str(e)[:80])
+    return []
+
+
+def find_subject_photos(item):
+    """The news page has no usable photo: look for authentic photos of the people / places named in the news.
+    Order: Deezer artist picture, Wikimedia Commons (free licences), Wikipedia. Sets item['imgs'], ['img'], ['img_urls'], ['photo_credit']."""
+    found = []
+    names = subject_names(item)
+    print("Photo search for:", names)
+    for name in names:
+        got = deezer_photos(name) + commons_photos(name) + (wikipedia_photo(name) if len(found) < 2 else [])
+        print("  ", name, "->", ["%s" % c.split(" ")[0] for _, c in got] or "nothing")
+        found += got
+        if len(found) >= 6:
+            break
+    if not found:
+        return False
+    cred = {u: c for u, c in found}
+    imgs, urls = download_photos([u for u, _ in found], want=4)
+    if not imgs:
+        return False
+    item["imgs"], item["img_urls"], item["img"] = imgs, urls, imgs[0]
+    names_c = []
+    for u in urls:
+        c = cred.get(u, "")
+        if c and c not in names_c:
+            names_c.append(c)
+    item["photo_credit"] = ", ".join(names_c)
+    print("Photos from the search: %d | credit: %s" % (len(imgs), item["photo_credit"]))
+    return True
+
+
+def photo_credit(item):
+    """Credit line for the photos: the article source, or the sites where the photos were searched."""
+    return item.get("photo_credit") or ("courtesy of " + (item.get("fonte") or "the source"))
+
+
 def post(item, history):
     enrich(item)
     journalist(item)
@@ -1114,6 +1372,14 @@ def post(item, history):
             return False
         history.append(dict(id=item["id"], titolo=item["titolo"], data=dt.date.today().isoformat(), pubblicato=False, scartata=True))
         json.dump(history, open(HIST_PATH, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+        return False
+    if not item.get("imgs"):   # the page has no photo: search authentic photos of the people / places in the news
+        find_subject_photos(item)
+    if not item.get("imgs"):   # rule: every page except the last one is built on a real photo; no photo = no post
+        print("Skipped: no authentic photo found for this news:", item["titolo"][:80])
+        if item.get("paras"):
+            history.append(dict(id=item["id"], titolo=item["titolo"], data=dt.date.today().isoformat(), pubblicato=False, scartata=True))
+            json.dump(history, open(HIST_PATH, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
         return False
     print("Editor:", "Gemini" if item.get("ai") else "simple (no GEMINI_API_KEY)", "| headline:", item.get("h"))
     print("Photo:", "found %dx%d" % item["img"].size if item["img"] else "none (text-only cover)",
@@ -1152,6 +1418,7 @@ def post(item, history):
 
 
 def main():
+    ensure_fonts()
     history = load(HIST_PATH, [])
     # 1) EVERY day: the news (the page is built on news)
     done = False
