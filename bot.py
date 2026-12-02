@@ -472,6 +472,7 @@ def enrich(item):
     page = fetch_page(url) if url else ""
     if page:
         item["link_vero"] = url
+        item["ig_links"] = ig_links_from_page(page)
     cand = (article_images(page, url) if page else []) + ([requests.compat.urljoin(url or "", item["foto"])] if item.get("foto") else [])
     print("Article:", "opened (%d chars)" % len(page) if page else ("NOT opened" + (" (Google News link not decoded)" if not url else "")), "|", item["titolo"][:60])
     item["imgs"], item["img_urls"] = download_photos(cand)
@@ -561,7 +562,10 @@ def journalist_ai(item):
         "Write one news carousel in a modern editorial style: sharp headline, quick clear summary, quote in evidence. "
         "Write it in your own words: never copy sentences from the source, except real quotes. "
         "Use ONLY facts present in the source text: never invent names, dates, places, track titles, numbers, quotes or attributions. "
-        "Plain, confident English, fluent and easy to read, NOT like a press release. No emojis, no hashtags. "
+        "Write like an editor at Mixmag, Resident Advisor or Pitchfork: precise, restrained, informative, third person, news tense, specific nouns and verbs, "
+        "short clear sentences. NEVER use hype or filler: no exclamation marks, no emojis, no hashtags, no questions to the reader inside the caption, no second-person pitch, "
+        "no clichés such as dive into, buckle up, get ready, unleash, electrifying, game-changer, epic, banger, sonic journey, stay tuned, a testament to, whether you. "
+        "Do not praise or judge the music unless the source quotes someone doing it. "
         "The headline must hook the reader but stay truthful, never false clickbait. "
         "Return JSON only with keys: "
         '"headline" (max 75 chars, active voice, no site name, no brackets), '
@@ -570,7 +574,7 @@ def journalist_ai(item):
         '"quotes" (0 to 2 objects {"text","who"}: "text" copied WORD FOR WORD from the source text, 45 to 220 chars; "who" = the person who said it, named in the text. If there is no real quote with a named speaker, return an empty list), '
         '"detail" (ONE useful extra detail, a checked curiosity or a short explanation of how the news ties to the scene, max 160 chars, taken from the source text. Empty string if the summary already says everything or the source has nothing more), '
         '"question" (one simple question for the audience, max 90 chars, no emoji), '
-        '"caption" (2 to 3 sentences for the Instagram caption, max 400 chars). '
+        '"caption" (2 to 3 factual sentences for the Instagram caption, max 380 chars: what happened, who, when or where, and the one detail that matters; it must add to the carousel, not repeat the headline). '
         "Return {\"skip\": true} if the news is not really about hard house, hard dance, hardstyle, trance, psytrance, techno or the electronic dance scene, or it is too thin to verify. A word like 'trance' in a song title does NOT make it a trance story: a rap, hip-hop, pop or rock release is not our scene. Never state the genre of a track unless the text says it.\n\n"
         "TITLE: " + item["titolo"] + "\nSOURCE: " + item.get("fonte", "") + "\nTEXT: " + text[:6000])
     model = CFG.get("modello_gemini", "gemini-2.5-flash")
@@ -1218,30 +1222,7 @@ def make_slides(item, issue):
     return out, plan
 
 
-def caption(item):
-    c = f"{item.get('h') or item['titolo']}\n\n"
-    riass = strip_css(" ".join(item.get("pts") or []) or item["riassunto"])   # never website code in the caption
-    if item.get("cap") and not is_css(item["cap"]):
-        c += item["cap"] + "\n\n"
-    elif has_summary(item) and riass:
-        if len(riass) > 450:
-            riass = riass[:450].rsplit(" ", 1)[0] + "…"
-        c += riass + "\n\n"
-    c += "Follow @" + CFG["nome_pagina"].replace(" ", ".").lower() + " for daily hard house & trance news.\n\n"
-    if item.get("link", "").startswith("http"):
-        c += f"Source: {item['fonte']} - {item.get('link_vero') or item['link']}\n"
-    elif item.get("fonte"):
-        c += f"Source: {item['fonte']}\n"
-    if item.get("imgs") or item.get("img"):
-        c += "Photos: " + photo_credit(item) + "\n"
-    if item.get("ai_visuals"):
-        c += "Some background visuals are AI-generated abstract art (no real people).\n"
-    if item.get("stock_used"):
-        c += "Stock photos are illustrative and do not show the people in the news.\n"
-    tags = "#hardhouse #trance #psytrance #harddance #dj #edm #electronicmusic #clubbing #festival"
-    art = artists_in(item)
-    c = "\n".join(ln for ln in c.split("\n") if not is_css(ln))   # last safety net
-    return c + "\n" + tags + "".join(" #" + re.sub(r"\W", "", a.lower()) for a in art)
+
 
 
 # ---------------------------------------------------------------- Instagram
@@ -1273,6 +1254,30 @@ def publish_carousel(urls, text):
     cid = ig("media", media_type="CAROUSEL", children=",".join(kids), caption=text)
     wait_ready(cid)
     return ig("media_publish", creation_id=cid)
+
+
+# ---------------------------------------------------------------- Facebook page (cross-post)
+def facebook_ready():
+    return bool(os.environ.get("FB_PAGE_ID", "").strip() and os.environ.get("FB_PAGE_ACCESS_TOKEN", "").strip())
+
+
+def publish_facebook(paths, text):
+    """Same carousel on the Facebook page: the photos are uploaded one by one (not published), then ONE post with all of them.
+    Needs the secrets FB_PAGE_ID and FB_PAGE_ACCESS_TOKEN (a Page access token with pages_manage_posts). Returns the post id."""
+    pid, tok = os.environ["FB_PAGE_ID"].strip(), os.environ["FB_PAGE_ACCESS_TOKEN"].strip()
+    ids = []
+    for p in paths:
+        with open(p, "rb") as f:
+            r = requests.post(f"https://graph.facebook.com/v21.0/{pid}/photos", data=dict(published="false", access_token=tok),
+                              files={"source": f}, timeout=120)
+        r.raise_for_status()
+        ids.append(r.json()["id"])
+    data = {"message": text, "access_token": tok}
+    for i, mid in enumerate(ids):
+        data["attached_media[%d]" % i] = json.dumps({"media_fbid": mid})
+    r = requests.post(f"https://graph.facebook.com/v21.0/{pid}/feed", data=data, timeout=60)
+    r.raise_for_status()
+    return r.json().get("id")
 
 
 def pick_news(history):
@@ -1372,17 +1377,43 @@ def subject_names(item):
             print("Gemini subjects failed, using the title:", e)
     return regex_subjects(item)
 
+SCENE_RX = re.compile(r"\b(dj|djs|disc jockey|electronic|electro|techno|trance|house|hardstyle|hardcore|dance|edm|rave|club|nightclub|festival|record label|drum and bass|dnb)\b", re.I)
+
+
+def known_artist(name):
+    return norm_name(name) in {norm_name(a) for a in list(CFG.get("artisti_emergenti", [])) + list(CFG.get("artisti_noti", []))}
+
+
+def deezer_is_electronic(aid):
+    """Genre check through the artist's top tracks: Prince (pop / rock / R&B) must never pass for a hard house DJ named 'the Prince'."""
+    try:
+        top = requests.get("https://api.deezer.com/artist/%s/top" % aid, params={"limit": 4}, headers=WIKI_UA, timeout=20).json().get("data", [])
+        for t in top[:3]:
+            alb = (t.get("album") or {}).get("id")
+            if not alb:
+                continue
+            g = requests.get("https://api.deezer.com/album/%s" % alb, headers=WIKI_UA, timeout=20).json().get("genres", {}).get("data", [])
+            if any(re.search(r"electro|dance|techno|house|trance|edm|drum", x.get("name", ""), re.I) for x in g):
+                return True
+    except Exception as e:
+        print("Deezer genre check failed:", str(e)[:80])
+    return False
+
 
 def deezer_photos(name):
-    """Official artist picture from Deezer (public search, no key). Only if the artist name matches exactly."""
+    """Official artist picture from Deezer (public search, no key). Only if the name matches exactly AND the artist makes electronic music."""
     out = []
     try:
         r = requests.get("https://api.deezer.com/search/artist", params={"q": name, "limit": 5}, headers=WIKI_UA, timeout=20)
         for a in r.json().get("data", []):
             if norm_name(a.get("name")) == norm_name(name):
                 u = a.get("picture_xl") or a.get("picture_big") or ""
-                if u and "/images/artist//" not in u:
+                if not u or "/images/artist//" in u:
+                    break
+                if deezer_is_electronic(a.get("id")):
                     out.append((u, "Deezer"))
+                else:
+                    print("   Deezer: '%s' is not an electronic artist, photo not used" % a.get("name"))
                 break
     except Exception as e:
         print("Deezer search failed:", str(e)[:80])
@@ -1392,6 +1423,8 @@ def deezer_photos(name):
 def commons_photos(name, want=3):
     """Photos from Wikimedia Commons whose file name contains the whole name. Only free licences (CC / public domain)."""
     out = []
+    if len(norm_name(name).split()) < 2 and not known_artist(name):
+        return out   # one common word ("Prince", "Avalon") is ambiguous: never trust a name search for it
     try:
         r = requests.get("https://commons.wikimedia.org/w/api.php", headers=WIKI_UA, timeout=25, params={
             "action": "query", "generator": "search", "gsrsearch": name, "gsrnamespace": 6, "gsrlimit": 20, "prop": "imageinfo",
@@ -1406,6 +1439,9 @@ def commons_photos(name, want=3):
             url = ii.get("thumburl") or ii.get("url") or ""
             if not toks or not all(t in title for t in toks):
                 continue
+            ctx = " ".join(clean((meta_.get(k) or {}).get("value", "")) for k in ("Categories", "ImageDescription", "ObjectName"))
+            if not SCENE_RX.search(ctx):   # the file must be tagged as DJ / electronic / festival / club: not just share the name
+                continue
             if not re.search(r"\.(jpe?g|png)$", ii.get("url", ""), re.I) or re.search(r"logo|poster|flyer|map|signature|cover|album", title):
                 continue
             if ii.get("width", 0) < 900 or not re.match(r"(CC|Public domain|PD)", lic, re.I):
@@ -1418,9 +1454,11 @@ def commons_photos(name, want=3):
         print("Commons search failed:", str(e)[:80])
     return out
 
-
 def wikipedia_photo(name):
-    """Main picture of the Wikipedia page about the subject, if the page title matches the name."""
+    """Main picture of the Wikipedia page about the subject, only if the title matches the name AND the page is about a DJ / producer /
+    electronic act / club / festival (so 'Prince' the singer is never used for a club called the Prince)."""
+    if len(norm_name(name).split()) < 2 and not known_artist(name):
+        return []
     try:
         r = requests.get("https://en.wikipedia.org/w/api.php", headers=WIKI_UA, timeout=20, params={
             "action": "query", "generator": "search", "gsrsearch": name, "gsrlimit": 3, "prop": "pageimages|description",
@@ -1429,41 +1467,15 @@ def wikipedia_photo(name):
         toks = [t for t in norm_name(name).split() if len(t) >= 3]
         for p in pages:
             if toks and all(t in norm_name(p.get("title", "")) for t in toks) and (p.get("original") or {}).get("source"):
+                if not SCENE_RX.search((p.get("description") or "") + " " + p.get("title", "")):
+                    print("   Wikipedia: '%s' (%s) is not about the dance scene, photo not used" % (p.get("title"), p.get("description", "")))
+                    continue
                 u = p["original"]["source"]
                 if re.search(r"\.(jpe?g|png)$", u, re.I):
                     return [(u, "Wikipedia")]
     except Exception as e:
         print("Wikipedia search failed:", str(e)[:80])
     return []
-
-def find_subject_photos(item, need=4):
-    """Looks for authentic photos of the people / places named in the news, to reach `need` DIFFERENT photos in total
-    (the ones from the article stay, the new ones are added; the same picture is never used twice).
-    Order: Deezer artist picture, Wikimedia Commons (free licences), Wikipedia. Sets item['imgs'], ['img'], ['img_urls'], ['photo_credit']."""
-    have = list(item.get("imgs") or [])
-    if len(have) >= need:
-        return False
-    found = []
-    names = subject_names(item)
-    print("Photo search for:", names, "| have %d photos, need %d" % (len(have), need))
-    for name in names:
-        got = deezer_photos(name) + commons_photos(name) + (wikipedia_photo(name) if len(found) < 2 else [])
-        print("  ", name, "->", ["%s" % c.split(" ")[0] for _, c in got] or "nothing")
-        found += got
-        if len(found) >= 8:
-            break
-    if not found:
-        return False
-    cred = {u: c for u, c in found}
-    imgs, urls = download_photos([u for u, _ in found], want=need - len(have), known=have)
-    if not imgs:
-        return False
-    merge_credit(item, have, [cred.get(u, "") for u in urls])
-    item["imgs"] = have + imgs
-    item["img_urls"] = list(item.get("img_urls") or []) + urls
-    item["img"] = item["imgs"][0]
-    print("Photos added from the search: %d | credit: %s" % (len(imgs), item["photo_credit"]))
-    return True
 
 
 SCENE_QUERIES = {
@@ -1682,6 +1694,227 @@ def photo_credit(item):
     return item.get("photo_credit") or ("courtesy of " + (item.get("fonte") or "the source"))
 
 
+IG_RESERVED = {"p", "reel", "reels", "explore", "accounts", "stories", "tv", "share", "about", "direct", "web", "legal", "developer", "privacy", "press", "login"}
+HANDLE_STRICT = re.compile(r"\b(dj|disc jockey|electronic|techno|trance|house music|hardstyle|gabber|dance music|edm|nightclub|night club|music festival|record label)\b", re.I)
+HANDLE_TAGS = re.compile(r"electronic|techno|house|trance|hardstyle|hardcore|dance|edm|drum|rave|dj", re.I)
+HANDLES_PATH = os.path.join(BASE, "data", "handles.json")
+BAD_CAPTION = re.compile(r"(dive into|buckle up|get ready|unleash|electrify|electrifying|game[- ]?chang|sonic journey|by storm|don'?t miss|mark your calendar|"
+                         r"banger|stay tuned|obsessed|mind[- ]?blow|epic|insane|unreal|next level|must[- ]?(see|hear|watch)|hits different|speaks volumes|"
+                         r"a testament to|in a world|whether you|tapestry|ever-evolving|landscape of)", re.I)
+
+
+def ig_links_from_page(page):
+    """Instagram profiles linked inside the article (HTML links or reader-mode markdown): [(handle, anchor text), ...]."""
+    out = []
+    for h, txt in re.findall(r"<a[^>]+href=[\"']https?://(?:www\.)?instagram\.com/([A-Za-z0-9_.]{2,30})/?[^\"']*[\"'][^>]*>(.*?)</a>", page or "", re.S | re.I):
+        out.append((h, clean(re.sub(r"<[^>]+>", " ", txt))))
+    for txt, h in re.findall(r"\[([^\]]*)\]\(https?://(?:www\.)?instagram\.com/([A-Za-z0-9_.]{2,30})/?[^)]*\)", page or "", re.I):
+        out.append((h, clean(txt)))
+    seen, res = set(), []
+    for h, t in out:
+        if h.lower() in IG_RESERVED or h.lower() in seen:
+            continue
+        seen.add(h.lower())
+        res.append((h, t))
+    return res
+
+
+def mention_entities(item):
+    """Named artists / groups / labels / festivals / clubs in the news (max 6). Gemini reads the text; each name must really appear in it."""
+    text = ((item.get("titolo") or "") + ". " + (item.get("testo") or item.get("riassunto") or ""))[:5000]
+    nt = norm_name(text)
+    ents = []
+    key = os.environ.get("GEMINI_API_KEY", "").strip()
+    if key:
+        try:
+            prompt = ("List every named artist, group, record label, festival or club mentioned in this news text that could have an Instagram account "
+                      "(max 6, most important first). Use the exact spelling used in the text, never add names that are not in it. "
+                      'Return JSON only: {"entities": [{"name": "...", "kind": "artist|label|festival|venue"}]}\n\n' + text)
+            r = gemini_post(params={"key": key}, timeout=40, json={"contents": [{"parts": [{"text": prompt}]}],
+                                                                  "generationConfig": {"responseMimeType": "application/json", "temperature": 0}})
+            r.raise_for_status()
+            for e in json.loads(r.json()["candidates"][0]["content"]["parts"][0]["text"]).get("entities", [])[:6]:
+                n = (e.get("name") or "").strip()
+                if 2 < len(n) < 60 and norm_name(n) and norm_name(n) in nt:
+                    ents.append((n, e.get("kind", "artist")))
+        except Exception as e:
+            print("Gemini entities failed, using the title:", str(e)[:80])
+    if not ents:
+        ents = [(n, "artist") for n in regex_subjects(item)]
+    return ents
+
+
+def _hn(s):
+    return re.sub(r"[^a-z0-9]", "", norm_name(s))
+
+
+def link_handle(name, links):
+    """A profile linked in the article whose handle or link text matches the name."""
+    n = _hn(name)
+    toks = [t for t in norm_name(name).split() if len(t) >= 3]
+    for h, txt in links:
+        hn, tn = _hn(h), _hn(txt)
+        if len(n) >= 3 and n == tn:     # the link text is exactly the name
+            return h
+        if len(n) >= 4 and (n in hn or (len(hn) >= 4 and hn in n) or n == tn):
+            return h
+        if toks and len(toks) >= 2 and all(t in norm_name(txt) or t in hn for t in toks):
+            return h
+    return None
+
+
+def wikidata_handle(name):
+    """Instagram username (property P2003) of the Wikidata entry, only if it is a DJ / electronic act / club / festival / label."""
+    try:
+        r = requests.get("https://www.wikidata.org/w/api.php", headers=WIKI_UA, timeout=20,
+                         params={"action": "wbsearchentities", "search": name, "language": "en", "limit": 5, "format": "json"})
+        for e in r.json().get("search", []):
+            if _hn(e.get("label", "")) != _hn(name) or not HANDLE_STRICT.search(e.get("description", "")):
+                continue
+            c = requests.get("https://www.wikidata.org/w/api.php", headers=WIKI_UA, timeout=20,
+                             params={"action": "wbgetentities", "ids": e["id"], "props": "claims", "format": "json"})
+            for cl in c.json().get("entities", {}).get(e["id"], {}).get("claims", {}).get("P2003", []):
+                if cl.get("rank") != "deprecated":
+                    v = cl.get("mainsnak", {}).get("datavalue", {}).get("value")
+                    if isinstance(v, str) and re.fullmatch(r"[A-Za-z0-9_.]{1,30}", v):
+                        return v
+    except Exception as e:
+        print("Wikidata handle search failed:", str(e)[:80])
+    return None
+
+
+def musicbrainz_handle(name):
+    """Instagram link listed on MusicBrainz, only for an artist with the same name tagged as electronic / dance / DJ."""
+    try:
+        h = {"User-Agent": "HRTZ-CULTURE-bot/1.0 (https://github.com/alce08yt/bot-igpage)"}
+        r = requests.get("https://musicbrainz.org/ws/2/artist/", headers=h, timeout=20, params={"query": 'artist:"%s"' % name, "fmt": "json", "limit": 3})
+        for a in r.json().get("artists", []):
+            tags = " ".join(t.get("name", "") for t in a.get("tags", [])) + " " + (a.get("disambiguation") or "")
+            if _hn(a.get("name", "")) != _hn(name) or int(a.get("score", 0)) < 95 or not HANDLE_TAGS.search(tags):
+                continue
+            time.sleep(1.1)
+            d = requests.get("https://musicbrainz.org/ws/2/artist/%s" % a["id"], headers=h, timeout=20, params={"inc": "url-rels", "fmt": "json"}).json()
+            for rel in d.get("relations", []):
+                m = re.match(r"https?://(?:www\.)?instagram\.com/([A-Za-z0-9_.]{1,30})", (rel.get("url") or {}).get("resource", ""))
+                if m and m.group(1).lower() not in IG_RESERVED:
+                    return m.group(1)
+            time.sleep(1.1)
+    except Exception as e:
+        print("MusicBrainz handle search failed:", str(e)[:80])
+    return None
+
+
+def find_handle(name, kind, links, cache):
+    """Order: handles you set by hand in config.json ("handles_manuali"), saved results, profiles linked in the article, Wikidata, MusicBrainz.
+    A handle is never guessed: no source = no tag."""
+    for k, v in (CFG.get("handles_manuali") or {}).items():
+        if _hn(k) == _hn(name):
+            return v.lstrip("@"), "config"
+    if _hn(name) in cache:
+        return cache[_hn(name)], "saved"
+    h = link_handle(name, links)
+    src = "article link"
+    if not h:
+        h, src = wikidata_handle(name), "Wikidata"
+    if not h and kind in ("artist", "group"):
+        h, src = musicbrainz_handle(name), "MusicBrainz"
+    cache[_hn(name)] = h
+    return h, src
+
+
+def resolve_mentions(item):
+    """Instagram profiles of the people / labels / festivals in the news, to tag in the caption. Sets item['mentions'] (max 5) and item['entities']."""
+    try:
+        cache = load(HANDLES_PATH, {})
+        ents = mention_entities(item)
+        item["entities"] = ents
+        found, seen = [], set()
+        for name, kind in ents:
+            h, src = find_handle(name, kind, item.get("ig_links") or [], cache)
+            print("  Tag:", name, "->", ("@" + h + " (" + src + ")") if h else "no verified profile, not tagged")
+            if h and h.lower() not in seen and h.lower() != CFG["nome_pagina"].replace(" ", ".").lower():
+                seen.add(h.lower())
+                found.append((h, name))
+        item["mentions"] = [h for h, _ in found[:5]]
+        item["mention_names"] = [n for _, n in found[:5]]
+        os.makedirs(os.path.dirname(HANDLES_PATH), exist_ok=True)
+        json.dump(cache, open(HANDLES_PATH, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+    except Exception as e:
+        print("Tagging skipped:", str(e)[:100])
+        item["mentions"] = []
+    return item.get("mentions", [])
+
+
+def hashtags_for(item):
+    """6 to 8 relevant hashtags: the genres the news is about, the main names, the scene, the page. Not a wall of generic tags."""
+    t = ((item.get("titolo") or "") + " " + (item.get("testo") or item.get("riassunto") or "")).lower()
+    tags = []
+    for rx, tg in ((r"hard ?house", "hardhouse"), (r"hard ?dance", "harddance"), (r"hardstyle", "hardstyle"), (r"hardcore|gabber", "hardcore"),
+                   (r"psy-?trance", "psytrance"), (r"uplifting", "upliftingtrance"), (r"hard ?techno", "hardtechno"), (r"\btechno\b", "techno"),
+                   (r"\btrance\b", "trance"), (r"\bhouse\b", "house"), (r"drum and bass|dnb", "drumandbass")):
+        if re.search(rx, t) and tg not in tags:
+            tags.append(tg)
+    tags = tags[:3] or ["electronicmusic"]
+    names = []
+    for n, kind in (item.get("entities") or [])[:3]:
+        tg = re.sub(r"[^a-z0-9]", "", norm_name(n))
+        if 4 <= len(tg) <= 24 and tg not in names and kind in ("artist", "festival", "label", "group"):
+            names.append(tg)
+    out = tags + names[:2] + ["electronicmusic", "dj", "hrtzculture"]
+    seen, res = set(), []
+    for x in out:
+        if x not in seen:
+            seen.add(x)
+            res.append("#" + x)
+    return " ".join(res[:8])
+
+
+def clean_caption(cap):
+    """The caption must read like a magazine, not like an ad: no exclamation marks, emojis, hype phrases or questions to the reader.
+    Returns '' if the text does not pass (the caption is then built from the verified points instead)."""
+    cap = (cap or "").strip()
+    if not cap or is_css(cap) or "!" in cap or "?" in cap or BAD_CAPTION.search(cap) or re.search(r"[\U0001F300-\U0001FAFF☀-➿]", cap):
+        return ""
+    return cap
+
+
+def caption(item, platform="ig"):
+    """Magazine-style caption (platform "ig" = Instagram with @tags and hashtags, "fb" = Facebook page: names instead of @tags, 3 hashtags): headline, a short factual paragraph, who is in the story (tagged), source and photo credit, hashtags."""
+    c = f"{item.get('h') or item['titolo']}\n\n"
+    riass = strip_css(" ".join((item.get("pts") or [])[:3]) or item["riassunto"])   # never website code in the caption
+    body = clean_caption(item.get("cap"))
+    if not body and has_summary(item) and riass:
+        body = riass if len(riass) <= 450 else riass[:450].rsplit(" ", 1)[0] + "…"
+    if body:
+        c += body + "\n\n"
+    if item.get("mentions"):
+        if platform == "fb":   # Instagram handles do not tag anyone on Facebook: use the names
+            names = item.get("mention_names") or []
+            if names:
+                c += "In this story: " + ", ".join(names) + "\n\n"
+        else:
+            c += "In this story: " + " ".join("@" + h for h in item["mentions"]) + "\n\n"
+    if item.get("link", "").startswith("http"):
+        c += f"Source: {item['fonte']} - {item.get('link_vero') or item['link']}\n"
+    elif item.get("fonte"):
+        c += f"Source: {item['fonte']}\n"
+    if item.get("imgs") or item.get("img"):
+        c += "Photos: " + photo_credit(item) + "\n"
+    if item.get("ai_visuals"):
+        c += "Some background visuals are AI-generated abstract art (no real people).\n"
+    if item.get("stock_used"):
+        c += "Stock photos are illustrative and do not show the people in the news.\n"
+    if platform == "fb":
+        c += "\nFollow " + CFG["nome_pagina"] + " for more.\n"
+    else:
+        c += "\nFollow @" + CFG["nome_pagina"].replace(" ", ".").lower() + " for more.\n"
+    c = "\n".join(ln for ln in c.split("\n") if not is_css(ln))   # last safety net
+    tags = hashtags_for(item)
+    if platform == "fb":
+        tags = " ".join(tags.split()[:3])
+    return c.rstrip() + "\n\n" + tags
+
+
 def post(item, history):
     enrich(item)
     if off_scene((item["titolo"] + " " + (item.get("testo") or item.get("riassunto") or ""))[:4000], item.get("fonte", "")):
@@ -1693,6 +1926,8 @@ def post(item, history):
         if not ok:
             print("Skipped (fact-check):", why or "genre or facts not supported by the article", "|", item["titolo"][:60])
             item["scarta"] = True
+    if not item.get("scarta"):
+        resolve_mentions(item)
     if item.get("scarta"):
         print("Editor skipped (not about the scene):", item["titolo"][:80])
         history.append(dict(id=item["id"], titolo=item["titolo"], data=dt.date.today().isoformat(), pubblicato=False, scartata=True))
@@ -1732,7 +1967,8 @@ def post(item, history):
     text = caption(item)
     dossier = dict(id=item["id"], issue=issue, date=dt.date.today().isoformat(), source=item.get("fonte"),
                    article=item.get("link_vero") or item.get("link", ""), published_date=str(item.get("data") or ""),
-                   slides=plan, layout=item.get("layout"), caption=text)
+                   slides=plan, layout=item.get("layout"), mentions=["@" + h for h in item.get("mentions") or []],
+                   hashtags=hashtags_for(item), caption=text, caption_facebook=caption(item, "fb"))
     json.dump(dossier, open(os.path.join(OUT_DIR, item["id"] + ".json"), "w", encoding="utf-8"), ensure_ascii=False, indent=1)
     print("Dossier saved:", item["id"] + ".json", "| slides:", " / ".join(p["kind"] for p in plan))
     print("--- POST (%d slides) ---\n%s\n------------" % (len(names), text))
@@ -1746,8 +1982,20 @@ def post(item, history):
         urls = [f"https://raw.githubusercontent.com/{repo}/{branch}/docs/cards/{n}" for n in names]
         entry["post_id"] = publish_carousel(urls, text)
         entry["pubblicato"] = True
-        print("Published:", entry["post_id"])
+        print("Published on Instagram:", entry["post_id"])
+        if CFG.get("facebook", True):
+            if facebook_ready():
+                try:   # a Facebook problem must never undo or block the Instagram post
+                    entry["fb_post_id"] = publish_facebook([os.path.join(OUT_DIR, n) for n in names], caption(item, "fb"))
+                    print("Published on Facebook:", entry["fb_post_id"])
+                except Exception as e:
+                    entry["fb_error"] = str(e)[:200]
+                    print("Facebook cross-post FAILED (Instagram is already published):", str(e)[:200])
+            else:
+                print("Facebook: skipped (secrets FB_PAGE_ID and FB_PAGE_ACCESS_TOKEN not set)")
     else:
+        print("Facebook text (test mode, preview):\n" + caption(item, "fb") + "\n------------")
+        print("Facebook:", "ready" if facebook_ready() else "secrets FB_PAGE_ID / FB_PAGE_ACCESS_TOKEN not set yet")
         print("Test mode: nothing published (config.json -> pubblica: false). Images in", OUT_DIR)
     history.append(entry)
     json.dump(history, open(HIST_PATH, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
