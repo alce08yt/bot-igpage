@@ -1,0 +1,653 @@
+"""HRTZ CULTURE bot: hard house / trance news and curiosities as a carousel (photo + story + details), with source credit.
+Run: python bot.py   (publishes only if config.json has "pubblica": true)
+All text on the images and in the caption is in English.
+"""
+import json, os, re, io, time, base64, hashlib, html, datetime as dt
+import xml.etree.ElementTree as ET
+from email.utils import parsedate_to_datetime
+import requests
+from PIL import Image, ImageDraw, ImageFont, ImageFilter, ImageChops
+
+BASE = os.path.dirname(os.path.abspath(__file__))
+CFG = json.load(open(os.path.join(BASE, "config.json"), encoding="utf-8"))
+HIST_PATH = os.path.join(BASE, "data", "history.json")
+FACTS_PATH = os.path.join(BASE, "data", "facts.json")   # optional: your own curiosities (fallback)
+OUT_DIR = os.path.join(BASE, "docs", "cards")
+UA = {"User-Agent": "Mozilla/5.0 (compatible; hrtz-culture-bot)"}
+FONT_REG = ["/usr/share/fonts/opentype/inter/Inter-Regular.otf", "/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf",
+            "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", "C:/Windows/Fonts/arial.ttf"]
+FONT_BOLD = ["/usr/share/fonts/opentype/inter/Inter-Bold.otf", "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf",
+             "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", "C:/Windows/Fonts/arialbd.ttf"]
+S = 1080                      # square post, like the HRTZ template
+PURPLE = (150, 90, 235)       # frame and accents (from the template)
+WHITE = (240, 238, 245)
+GREY = (160, 158, 172)
+# the HRTZ CULTURE chrome logo (small PNG, so the bot needs no extra file). A bigger logo.png in assets/ is used if present.
+LOGO_B64 = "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"
+
+
+def load(path, default):
+    try:
+        return json.load(open(path, encoding="utf-8"))
+    except Exception:
+        return default
+
+
+def font(size, bold=False):
+    for f in (FONT_BOLD if bold else FONT_REG):
+        if os.path.exists(f):
+            return ImageFont.truetype(f, size)
+    return ImageFont.load_default()
+
+
+def clean(t):
+    t = re.sub(r"<[^>]+>", " ", t or "")
+    t = html.unescape(t)
+    return re.sub(r"\s+", " ", t).strip()
+
+
+# ---------------------------------------------------------------- reading feeds
+def feed_image(it):
+    """Photo address found inside an RSS item (media:content, thumbnail, enclosure, <img> in the text)."""
+    for el in it.iter():
+        tag = el.tag.split("}")[-1]
+        if tag in ("content", "thumbnail", "enclosure") and el.get("url"):
+            t = (el.get("type") or el.get("medium") or "image").lower()
+            if "image" in t or re.search(r"\.(jpe?g|png|webp)(\?|$)", el.get("url"), re.I):
+                return el.get("url")
+    raw = " ".join((e.text or "") for e in it.iter() if e.tag.split("}")[-1] in ("description", "encoded"))
+    m = re.search(r'<img[^>]+src=["\']([^"\']+)', html.unescape(raw), re.I)
+    return m.group(1) if m else ""
+
+
+def read_feed(url):
+    """Read an RSS feed. Returns a list of dicts: titolo, link, riassunto, data, fonte, foto."""
+    r = requests.get(url, timeout=30, headers=UA)
+    r.raise_for_status()
+    root = ET.fromstring(r.content)
+    items = []
+    canale = clean(root.findtext("./channel/title") or url)
+    for it in root.iter("item"):
+        d = None
+        try:
+            d = parsedate_to_datetime(it.findtext("pubDate"))
+        except Exception:
+            pass
+        titolo = clean(it.findtext("title"))
+        fonte = clean(it.findtext("source")) or canale   # Google News puts the outlet in <source>
+        if it.findtext("source") and titolo.endswith(" - " + fonte):
+            titolo = titolo[: -len(fonte) - 3]
+        items.append(dict(titolo=titolo, link=(it.findtext("link") or "").strip(),
+                          riassunto=clean(it.findtext("description")), data=d, fonte=fonte, foto=feed_image(it)))
+    return items
+
+
+def collect(feeds, keywords, max_days, history, extra_words=None):
+    """Return the candidates from the feeds, best first. extra_words: at least one must appear."""
+    seen = {h["id"] for h in history}
+    seen_titles = {h.get("titolo", "").lower() for h in history}
+    now = dt.datetime.now(dt.timezone.utc)
+    cands = []
+    for url in feeds:
+        try:
+            cands += read_feed(url)
+        except Exception as e:
+            print("Feed not read:", url, e)
+    kw = [k.lower() for k in keywords]
+    ex = [k.lower() for k in (extra_words or [])]
+    out = []
+    for c in cands:
+        c["id"] = hashlib.sha1((c["link"] or c["titolo"]).encode()).hexdigest()[:12]
+        text = (c["titolo"] + " " + c["riassunto"]).lower()
+        c["hit"] = sum(k in text for k in kw)
+        if any(a.lower() in text for a in CFG.get("artisti_emergenti", [])):
+            c["hit"] += 3   # emerging artists you follow come first
+        if (c["id"] in seen or c["titolo"].lower() in seen_titles or c["hit"] == 0 or not c["titolo"]):
+            continue
+        if ex and not any(k in text for k in ex):
+            continue
+        # only hard house / trance world: no techno, no 90s classic eurodance
+        if any(k in text for k in CFG.get("parole_escluse", [])) and not any(k in text for k in ("hard house", "hard dance", "trance")):
+            continue
+        if "eurodance" in text and any(k in text for k in CFG.get("eurodance_vecchia", [])):
+            continue
+        if c["data"] and max_days and (now - c["data"]).days > max_days:
+            continue
+        out.append(c)
+    out.sort(key=lambda c: (-c["hit"], -(c["data"].timestamp() if c["data"] else 0)))
+    return out
+
+
+# ---------------------------------------------------------------- photo + more text from the article page
+def real_url(link):
+    """Google News links hide the real article: try to open them (optional package googlenewsdecoder)."""
+    if "news.google.com" not in link:
+        return link
+    try:
+        from googlenewsdecoder import gnewsdecoder
+        r = gnewsdecoder(link, interval=1)
+        if r.get("status") and r.get("decoded_url"):
+            return r["decoded_url"]
+    except Exception as e:
+        print("Google News link not opened:", e)
+    return ""
+
+
+def meta(page, *names):
+    for n in names:
+        for pat in (r'<meta[^>]+(?:property|name)=["\']%s["\'][^>]+content=["\']([^"\']+)' % re.escape(n),
+                    r'<meta[^>]+content=["\']([^"\']+)["\'][^>]+(?:property|name)=["\']%s["\']' % re.escape(n)):
+            m = re.search(pat, page, re.I)
+            if m:
+                return html.unescape(m.group(1)).strip()
+    return ""
+
+
+def download_photo(url):
+    """Download a photo and keep it only if it is big enough to look good (min 600 px wide)."""
+    if not url.startswith("http"):
+        return None
+    try:
+        r = requests.get(url, timeout=25, headers=UA)
+        r.raise_for_status()
+        im = Image.open(io.BytesIO(r.content)).convert("RGB")
+        if im.width >= 600 and im.height >= 300:
+            return im
+    except Exception as e:
+        print("Photo not usable:", url[:80], e)
+    return None
+
+
+def enrich(item):
+    """Adds item['img'] (PIL photo or None) and a longer summary taken from the article page (with credit)."""
+    item["img"] = None
+    url = real_url(item.get("link", ""))
+    page = ""
+    if url:
+        try:
+            r = requests.get(url, timeout=25, headers=UA)
+            r.raise_for_status()
+            page = r.text[:600000]
+            item["link_vero"] = url
+        except Exception as e:
+            print("Article not opened:", url[:80], e)
+    cand = [meta(page, "og:image", "twitter:image"), item.get("foto", "")] if page else [item.get("foto", "")]
+    for u in cand:
+        if u:
+            item["img"] = download_photo(requests.compat.urljoin(url or "", u))
+            if item["img"]:
+                break
+    if page:
+        desc = clean(meta(page, "og:description", "description"))
+        paras = [clean(p) for p in re.findall(r"<p[^>]*>(.*?)</p>", page, re.S | re.I)]
+        paras = [p for p in paras if len(p) > 70 and "cookie" not in p.lower()]
+        item["testo"] = " ".join(paras[:10])[:6000]   # longer text for the journalist step
+        paras = paras[:2]
+        longer = " ".join(([desc] if desc else []) + paras)
+        if len(longer) > len(item["riassunto"]) + 40:
+            item["riassunto"] = longer
+    return item
+
+
+# ---------------------------------------------------------------- journalist: turns raw feed text into a magazine piece
+def clean_title(t):
+    """Remove site names, [tags], 'Review:' prefixes and shouting from a raw feed title."""
+    t = re.sub(r"\s*[\[(](festival review|review|watch|listen|premiere|exclusive|video|stream|interview|news|update)[\])]\s*", " ", t, flags=re.I)
+    m = re.search(r"\s[|–—-]\s+([^|–—-]{2,40})$", t)
+    if m and len(m.group(1).split()) <= 4 and len(t.split()) > 6:   # trailing " - Site Name"
+        t = t[:m.start()]
+    t = re.sub(r"^(exclusive|watch|listen|premiere|stream)\s*[:|]\s*", "", t, flags=re.I)
+    t = re.sub(r"\s+", " ", t).strip(" -:|")
+    if t.isupper():
+        t = t.title()
+    return t[:1].upper() + t[1:] if t else t
+
+
+def journalist_ai(item):
+    """Optional: Gemini rewrites the piece (needs the secret GEMINI_API_KEY). Returns dict or None."""
+    key = os.environ.get("GEMINI_API_KEY", "").strip()
+    text = (item.get("testo") or item.get("riassunto") or "").strip()
+    if not key or len(text) < 200:
+        return None
+    prompt = (
+        "You are the news editor of HRTZ CULTURE, an Instagram magazine about hard house and trance. "
+        "Rewrite the story below as a sharp, professional magazine piece for Instagram. "
+        "Use ONLY facts present in the source text: never invent names, dates, places or quotes. "
+        "Plain, confident English, no hype, no emojis, no hashtags, no clickbait. "
+        "Return JSON only with keys: "
+        '"headline" (max 70 chars, active voice, no site name, no brackets), '
+        '"standfirst" (one sentence, max 140 chars, adds what the headline does not), '
+        '"points" (3 or 4 short sentences, each max 120 chars, in order of importance, each a different fact), '
+        '"facts" (2 to 4 objects {"label","value"} with label in WHO, WHAT, WHEN, WHERE, WHY IT MATTERS; value max 60 chars; skip what the text does not say), '
+        '"caption" (2 to 3 sentences for the Instagram caption, max 400 chars). '
+        "If the text is not about hard house, trance or the dance scene, return {\"skip\": true}.\n\n"
+        "TITLE: " + item["titolo"] + "\nSOURCE: " + item.get("fonte", "") + "\nTEXT: " + text[:5000])
+    model = CFG.get("modello_gemini", "gemini-2.5-flash")
+    try:
+        r = requests.post("https://generativelanguage.googleapis.com/v1beta/models/%s:generateContent" % model,
+                          params={"key": key}, timeout=60,
+                          json={"contents": [{"parts": [{"text": prompt}]}],
+                                "generationConfig": {"responseMimeType": "application/json", "temperature": 0.3}})
+        r.raise_for_status()
+        out = json.loads(r.json()["candidates"][0]["content"]["parts"][0]["text"])
+        if out.get("skip") or not out.get("headline") or len(out.get("points") or []) < 2:
+            return {"skip": True} if out.get("skip") else None
+        return out
+    except Exception as e:
+        print("Gemini journalist failed, using the simple editor:", e)
+        return None
+
+
+def journalist(item):
+    """Fills item['h'] (headline), item['sub'] (standfirst), item['pts'] (points), item['facts'], item['cap'].
+    With GEMINI_API_KEY: Gemini rewrites. Without: the simple editor cleans title and picks the best sentences."""
+    ai = journalist_ai(item)
+    if ai and ai.get("skip"):
+        item["scarta"] = True
+        return item
+    if ai:
+        item["h"] = clean_title(ai["headline"])
+        item["sub"] = (ai.get("standfirst") or "").strip()
+        item["pts"] = [p.strip() for p in ai["points"] if p.strip()][:4]
+        item["facts"] = [(f.get("label", "").upper(), f.get("value", "")) for f in (ai.get("facts") or []) if f.get("label") and f.get("value")][:4]
+        item["cap"] = (ai.get("caption") or "").strip()
+        item["ai"] = True
+        return item
+    item["h"] = clean_title(item["titolo"])
+    item["sub"] = ""
+    src = item.get("testo") or item["riassunto"]
+    pts = []
+    for s_ in sentences(src, n=12, max_chars=5000):
+        if len(s_) > 190 or s_.lower()[:40] == item["titolo"].lower()[:40]:
+            continue
+        if re.search(r"(subscribe|newsletter|sign up|follow us|read more|all rights|advert)", s_, re.I):
+            continue
+        pts.append(s_)
+        if len(pts) == 3:
+            break
+    item["pts"] = pts if len(pts) >= 2 else []
+    item["facts"] = []
+    item["cap"] = ""
+    return item
+
+
+# ---------------------------------------------------------------- facts for the "details" slide
+def kind_of(item):
+    t = (item["titolo"] + " " + item["riassunto"]).lower()
+    if item.get("fatto"):
+        return "Story"
+    for label, words in (("New music", ("release", "ep ", " ep", "album", "single", "remix", "new track", "out now", "debut", "drops")),
+                         ("Event", ("festival", "line-up", "lineup", "tour", "tickets", "club night", "event", "headline")),
+                         ("Label news", ("label", "signs", "signed", "imprint")),
+                         ("Interview", ("interview", "talks", "speaks"))):
+        if any(w in t for w in words):
+            return label
+    return "News"
+
+
+def artists_in(item):
+    t = (item["titolo"] + " " + item["riassunto"]).lower()
+    names = list(CFG.get("artisti_emergenti", [])) + list(CFG.get("artisti_noti", []))
+    found = []
+    for n in names:
+        if n.lower() in t and n not in found:
+            found.append(n)
+    return found[:4]
+
+
+def sentences(text, n=4, max_chars=560):
+    parts = [s.strip() for s in re.split(r"(?<=[.!?])\s+", text) if len(s.strip()) > 25]
+    out, tot = [], 0
+    for s in parts:
+        if tot + len(s) > max_chars and out:
+            break
+        out.append(s)
+        tot += len(s)
+        if len(out) == n:
+            break
+    return out
+
+
+def has_summary(item):
+    if item.get("pts"):
+        return True
+    riass = item["riassunto"].strip()
+    return len(riass) >= 80 and riass.lower()[:40] != item["titolo"].lower()[:40]
+
+
+# ---------------------------------------------------------------- drawing (HRTZ CULTURE template look)
+def background():
+    """Dark grainy square with the purple frame, like the stock template."""
+    img = Image.new("RGB", (S, S), (10, 10, 11))
+    grain = Image.effect_noise((S, S), 10).convert("RGB")
+    img = ImageChops.add(img, grain.point(lambda v: v // 16))
+    d = ImageDraw.Draw(img)
+    d.rectangle([78, 74, S - 78, S - 74], outline=PURPLE, width=2)
+    return img
+
+
+def logo():
+    try:
+        p = os.path.join(BASE, "assets", "logo.png")
+        im = Image.open(p if os.path.exists(p) else io.BytesIO(base64.b64decode(LOGO_B64))).convert("RGBA")
+        return im
+    except Exception:
+        return None
+
+
+def paste_logo(img, width=250, x_right=S - 96, y=140):
+    lg = logo()
+    if lg is None:
+        ImageDraw.Draw(img).text((x_right - 200, y), CFG["nome_pagina"], font=font(30, True), fill=PURPLE)
+        return
+    h = int(lg.height * width / lg.width)
+    lg = lg.resize((width, h), Image.LANCZOS)
+    img.paste(lg, (x_right - width, y), lg)
+
+
+def chrome(img, label, issue, n, tot):
+    """Header, footer and logo of the template."""
+    d = ImageDraw.Draw(img)
+    f = font(21)
+    d.text((97, 100), "CULTURE FEED // ISSUE No. %s" % issue, font=f, fill=WHITE)
+    t = "VOL. 01 // %s" % label.upper()
+    d.text((S - 97 - 36 - d.textlength(t, font=f), 100), t, font=f, fill=WHITE)
+    d.rectangle([S - 97 - 20, 103, S - 97, 123], fill=PURPLE)
+    d.rectangle([100, 948, 118, 966], fill=PURPLE)
+    d.text((97, 974), "@" + CFG["nome_pagina"].replace(" ", ".").upper(), font=f, fill=WHITE)
+    t = "PAGE // %d/%d" % (n, tot)
+    d.text((S - 97 - d.textlength(t, font=f), 974), t, font=f, fill=WHITE)
+    paste_logo(img)
+
+
+def wrap_px(testo, f, maxw):
+    righe, cur = [], ""
+    for w in testo.split():
+        prova = (cur + " " + w).strip()
+        if f.getlength(prova) <= maxw:
+            cur = prova
+        else:
+            if cur:
+                righe.append(cur)
+            cur = w
+    if cur:
+        righe.append(cur)
+    return righe
+
+
+def draw_text(d, testo, x, y, maxw, size_max, size_min, max_righe, colore=WHITE, bold=False, gap=1.28):
+    size = size_max
+    lines = wrap_px(testo, font(size, bold), maxw)
+    while len(lines) > max_righe and size > size_min:
+        size -= 2
+        lines = wrap_px(testo, font(size, bold), maxw)
+    if len(lines) > max_righe:
+        lines = lines[:max_righe]
+        lines[-1] = lines[-1].rstrip(" .,;:") + "…"
+    for ln in lines:
+        d.text((x, y), ln, font=font(size, bold), fill=colore)
+        y += int(size * gap)
+    return y
+
+
+def fit_photo(im, w, h):
+    """Crop the photo to w x h (centre, slightly high so faces stay in)."""
+    r = max(w / im.width, h / im.height)
+    im = im.resize((int(im.width * r) + 1, int(im.height * r) + 1), Image.LANCZOS)
+    x = (im.width - w) // 2
+    y = int((im.height - h) * 0.35)
+    return im.crop((x, y, x + w, y + h))
+
+
+def tag(d, x, y, text):
+    f = font(22, True)
+    w = int(d.textlength(text, font=f)) + 28
+    d.rectangle([x, y, x + w, y + 38], fill=PURPLE)
+    d.text((x + 14, y + 6), text.upper(), font=f, fill=(15, 10, 25))
+    return x + w
+
+
+X0, W0 = 97, S - 194   # content column inside the frame
+
+
+def slide_cover(item, issue, tot):
+    img = background()
+    d = ImageDraw.Draw(img)
+    label = "DID YOU KNOW" if item.get("fatto") else "NEWS"
+    head = item.get("h") or item["titolo"]
+    if item.get("img"):
+        # photo on top, headline + standfirst underneath
+        ph = fit_photo(item["img"], W0, 430)
+        img.paste(ph, (X0, 195))
+        d.rectangle([X0, 195, X0 + W0, 195 + 430], outline=PURPLE, width=2)
+        tag(d, X0, 195 + 430 - 38, label)
+        y = draw_text(d, head, X0, 655, W0, 50, 30, 3, WHITE, True, 1.18)
+        if item.get("sub") and y < 850:
+            draw_text(d, item["sub"], X0, y + 12, W0, 28, 22, 2, GREY, False, 1.3)
+    else:
+        # no photo: big headline, standfirst, logo in the free space below (never on top of the text)
+        tag(d, X0, 230, label)
+        y = draw_text(d, head, X0, 310, W0, 78, 42, 6, WHITE, True, 1.16)
+        if item.get("sub"):
+            y = draw_text(d, item["sub"], X0, y + 16, W0, 30, 24, 3, GREY, False, 1.3)
+        room = 905 - (y + 20)
+        if room >= 90:
+            w = min(520, int(room * 5.6))
+            paste_logo(img, w, (S + w) // 2, y + 20 + (room - int(w * 0.18)) // 2)
+    d.text((X0 + W0 - 130, 922), "Swipe >>>", font=font(22), fill=GREY)
+    chrome(img, "NEWS" if not item.get("fatto") else "STORY", issue, 1, tot)
+    return img
+
+
+def slide_story(item, issue, n, tot, source_line=False):
+    img = background()
+    d = ImageDraw.Draw(img)
+    y = 200
+    if item.get("img"):
+        ph = fit_photo(item["img"], W0, 210).filter(ImageFilter.GaussianBlur(2))
+        ph = Image.blend(ph, Image.new("RGB", ph.size, (17, 17, 18)), 0.55)
+        img.paste(ph, (X0, y))
+        d.rectangle([X0, y, X0 + W0, y + 210], outline=PURPLE, width=2)
+        y += 210 + 38
+    d.text((X0, y), "THE STORY", font=font(28, True), fill=PURPLE)
+    y += 58
+    sents = item.get("pts") or sentences(item["riassunto"]) or [item["riassunto"][:400]]
+    size = 38
+    while size > 26:  # shrink until all points fit above the footer (and the source line)
+        h = sum(len(wrap_px(s, font(size), W0 - 50)) * int(size * 1.3) + 26 for s in sents)
+        if y + h < 870:
+            break
+        size -= 2
+    for s in sents:
+        d.rectangle([X0, y + int(size * 0.35), X0 + 14, y + int(size * 0.35) + 14], fill=PURPLE)
+        y = draw_text(d, s, X0 + 40, y, W0 - 50, size, size, 8) + 26
+    if source_line:
+        d.text((X0, 890), "Source: %s  |  Full article: link in the caption" % (item.get("fonte") or "n/a"), font=font(21), fill=GREY)
+    chrome(img, "NEWS" if not item.get("fatto") else "STORY", issue, n, tot)
+    return img
+
+
+def slide_details(item, issue, n, tot, data_txt):
+    img = background()
+    d = ImageDraw.Draw(img)
+    d.text((X0, 215), "THE DETAILS", font=font(28, True), fill=PURPLE)
+    rows = list(item.get("facts") or [])
+    art = artists_in(item)
+    if not rows:
+        rows = [("TYPE", kind_of(item))]
+    if not item.get("facts") and art:
+        rows.append(("ARTISTS", ", ".join(art)))
+    if data_txt and not any(k == "WHEN" for k, _ in rows):
+        rows.append(("DATE", data_txt))
+    rows.append(("SOURCE", item["fonte"] or "Not listed"))
+    if item.get("img") and not item.get("facts"):
+        rows.append(("PHOTO", "Courtesy of " + (item["fonte"] or "the source")))
+    rows = rows[:5]
+    col = 270 if item.get("facts") else 190
+    y = 285
+    for k, v in rows:
+        d.line([X0, y - 14, X0 + W0, y - 14], fill=(60, 45, 95), width=1)
+        d.text((X0, y + 6), k, font=font(22, True), fill=GREY)
+        y = max(draw_text(d, v, X0 + col, y, W0 - col, 36, 26, 2, WHITE, True), y + 50) + 28
+    d.text((X0, 810), "Liked it?", font=font(40, True), fill=WHITE)
+    d.text((X0, 862), "Save it, share it. Full article: link in the caption.", font=font(26), fill=GREY)
+    chrome(img, "NEWS" if not item.get("fatto") else "STORY", issue, n, tot)
+    return img
+
+
+def make_slides(item, issue):
+    """Return the list of images (PIL) of the carousel: cover, story (if there is text), details."""
+    ha = has_summary(item)
+    tot = 3 if ha else 2
+    data_txt = item["data"].strftime("%d %b %Y") if item.get("data") else ""
+    rich = bool(item.get("facts") or artists_in(item))   # the details page only when it has real facts
+    tot = (1 + (1 if ha else 0) + (1 if rich else 0)) or 1
+    if tot == 1:
+        rich, tot = True, 2   # never a lonely cover
+    slides = [slide_cover(item, issue, tot)]
+    if ha:
+        slides.append(slide_story(item, issue, 2, tot, source_line=not rich))
+    if rich:
+        slides.append(slide_details(item, issue, tot, tot, data_txt))
+    return slides
+
+
+def caption(item):
+    c = f"{item.get('h') or item['titolo']}\n\n"
+    if item.get("cap"):
+        c += item["cap"] + "\n\n"
+    elif has_summary(item):
+        riass = " ".join(item.get("pts") or []) or item["riassunto"]
+        if len(riass) > 450:
+            riass = riass[:450].rsplit(" ", 1)[0] + "…"
+        c += riass + "\n\n"
+    c += f"Type: {kind_of(item)}"
+    art = artists_in(item)
+    if art:
+        c += " | Artists: " + ", ".join(art)
+    c += "\n\n"
+    if item.get("link", "").startswith("http"):
+        c += f"Source: {item['fonte']} - {item.get('link_vero') or item['link']}\n"
+    elif item.get("fonte"):
+        c += f"Source: {item['fonte']}\n"
+    if item.get("img"):
+        c += f"Photo: courtesy of {item['fonte']}\n"
+    tags = "#hardhouse #trance #psytrance #harddance #dj #edm #electronicmusic #clubbing #festival"
+    return c + "\n" + tags + "".join(" #" + re.sub(r"\W", "", a.lower()) for a in art)
+
+
+# ---------------------------------------------------------------- Instagram
+def ig(path, **data):
+    uid, tok = os.environ["IG_USER_ID"], os.environ["IG_ACCESS_TOKEN"]
+    r = requests.post(f"https://graph.facebook.com/v21.0/{uid}/{path}",
+                      data=dict(access_token=tok, **data), timeout=60)
+    r.raise_for_status()
+    return r.json()["id"]
+
+
+def wait_ready(cid):
+    tok = os.environ["IG_ACCESS_TOKEN"]
+    for _ in range(20):
+        s = requests.get(f"https://graph.facebook.com/v21.0/{cid}",
+                         params=dict(fields="status_code", access_token=tok), timeout=30).json()
+        if s.get("status_code") == "FINISHED":
+            return
+        if s.get("status_code") == "ERROR":
+            raise RuntimeError("Instagram rejected an image: " + str(s))
+        time.sleep(3)
+
+
+def publish_carousel(urls, text):
+    kids = []
+    for u in urls:
+        k = ig("media", image_url=u, is_carousel_item="true")
+        wait_ready(k); kids.append(k)
+    cid = ig("media", media_type="CAROUSEL", children=",".join(kids), caption=text)
+    wait_ready(cid)
+    return ig("media_publish", creation_id=cid)
+
+
+def pick_news(history):
+    feeds = list(CFG["feeds"])
+    for a in CFG.get("artisti_emergenti", []):   # one search per emerging artist you follow
+        feeds.append("https://news.google.com/rss/search?q=%22" + a.replace(" ", "+") + "%22+when%3A14d&hl=en-US&gl=US&ceid=US:en")
+    kws = list(CFG["parole_chiave"]) + list(CFG.get("artisti_emergenti", []))
+    return collect(feeds, kws, CFG["max_eta_giorni"], history)
+
+
+def pick_curiosity(history):
+    """Curiosity found online: articles from magazines about history, origins, records, 'did you know'..."""
+    ok = collect(CFG["feeds_curiosita"], CFG["parole_chiave"], CFG["max_eta_curiosita_giorni"],
+                 history, CFG["parole_curiosita"])
+    if ok:
+        c = ok[0]
+        c["fatto"] = True
+        return c
+    seen = {h["id"] for h in history}
+    for f in load(FACTS_PATH, []):
+        fid = "f" + hashlib.sha1(f["testo"].encode()).hexdigest()[:11]
+        if fid not in seen:
+            return dict(id=fid, titolo=f["testo"], riassunto="", link=f.get("fonte", ""),
+                        fonte=f.get("fonte", ""), fatto=True, data=None, foto="")
+    return None
+
+
+def post(item, history):
+    enrich(item)
+    journalist(item)
+    if item.get("scarta"):
+        print("Editor skipped (not about the scene):", item["titolo"][:80])
+        history.append(dict(id=item["id"], titolo=item["titolo"], data=dt.date.today().isoformat(), pubblicato=False, scartata=True))
+        json.dump(history, open(HIST_PATH, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+        return False
+    print("Editor:", "Gemini" if item.get("ai") else "simple (no GEMINI_API_KEY)", "| headline:", item.get("h"))
+    print("Photo:", "found %dx%d" % item["img"].size if item["img"] else "none (text-only cover)",
+          "| text length:", len(item["riassunto"]))
+    issue = "%03d" % (len(history) + 1)
+    slides = make_slides(item, issue)
+    names = []
+    os.makedirs(OUT_DIR, exist_ok=True)
+    for i, im in enumerate(slides, 1):
+        n = f"{item['id']}_{i}.jpg"
+        im.save(os.path.join(OUT_DIR, n), "JPEG", quality=92); names.append(n)
+    text = caption(item)
+    print("--- POST (%d slides) ---\n%s\n------------" % (len(names), text))
+    entry = dict(id=item["id"], titolo=item["titolo"], data=dt.date.today().isoformat(), pubblicato=False)
+    if CFG["pubblica"]:
+        repo, branch = os.environ["GITHUB_REPOSITORY"], os.environ.get("GITHUB_REF_NAME", "main")
+        add = " ".join("docs/cards/" + n for n in names)
+        os.system("git config user.email bot@users.noreply.github.com && git config user.name fanpage-bot && "
+                  f"git add {add} && git commit -m 'card {item['id']}' && git push")
+        time.sleep(10)  # wait until GitHub serves the files
+        urls = [f"https://raw.githubusercontent.com/{repo}/{branch}/docs/cards/{n}" for n in names]
+        entry["post_id"] = publish_carousel(urls, text)
+        entry["pubblicato"] = True
+        print("Published:", entry["post_id"])
+    else:
+        print("Test mode: nothing published (config.json -> pubblica: false). Images in", OUT_DIR)
+    history.append(entry)
+    json.dump(history, open(HIST_PATH, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+    return True
+
+
+def main():
+    history = load(HIST_PATH, [])
+    # 1) EVERY day: the news (the page is built on news)
+    done = False
+    for news in pick_news(history)[:4]:   # if the editor skips one, try the next (max 4)
+        if post(news, history):
+            done = True
+            break
+    if not done:
+        print("No new news today.")
+    # 2) only on some days of the week (config: giorni_curiosita, 0=Mon ... 6=Sun): one extra curiosity post
+    if dt.date.today().weekday() in CFG.get("giorni_curiosita", []):
+        fact = pick_curiosity(history)
+        if fact:
+            post(fact, history)
+        else:
+            print("No new curiosity found today.")
+
+
+if __name__ == "__main__":
+    main()
