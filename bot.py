@@ -108,7 +108,7 @@ def gemini_post(params=None, timeout=60, json=None):
     tried = []
     order = [CFG.get("modello_gemini")] if not _GEM["model"] else [_GEM["model"]]
     last = None
-    for attempt in range(4):
+    for attempt in range(8):
         cand = [m for m in order if m and m not in tried]
         if not cand:
             if "listed" not in tried:
@@ -128,8 +128,13 @@ def gemini_post(params=None, timeout=60, json=None):
             cfg.pop("temperature", None)
             r = requests.post("%s/models/%s:generateContent" % (GEMINI_URL, model), params=params, timeout=timeout,
                               json=dict(json, generationConfig=cfg))
-        if r.status_code == 404:
-            print("Gemini model not available:", model)
+        for wait in (4, 10):   # temporary overload (429 / 5xx): wait and ask the same model again
+            if r.status_code not in (429, 500, 502, 503, 504):
+                break
+            time.sleep(wait)
+            r = requests.post("%s/models/%s:generateContent" % (GEMINI_URL, model), params=params, timeout=timeout, json=json)
+        if r.status_code == 404 or r.status_code in (429, 500, 502, 503, 504):
+            print("Gemini model not available (%d): %s" % (r.status_code, model))
             last = r
             continue
         if r.status_code < 400 and _GEM["model"] != model:
@@ -260,9 +265,13 @@ def real_url(link):
         return link
     try:
         from googlenewsdecoder import gnewsdecoder
-        r = gnewsdecoder(link, interval=1)
-        if r.get("status") and r.get("decoded_url"):
-            return r["decoded_url"]
+        r = {}
+        for attempt in range(3):   # Google sometimes answers "Failed to fetch": wait a little and ask again
+            r = gnewsdecoder(link, interval=1)
+            u = r.get("decoded_url") or ""
+            if u.startswith("http") and "news.google.com" not in u:   # newer versions answer {"success": True, ...}, older ones {"status": True, ...}
+                return u
+            time.sleep(2 * (attempt + 1))
         print("Google News link not decoded:", str(r.get("message", r))[:80])
     except Exception as e:
         print("Google News link not opened:", e)
@@ -1225,6 +1234,10 @@ def caption(item):
         c += f"Source: {item['fonte']}\n"
     if item.get("imgs") or item.get("img"):
         c += "Photos: " + photo_credit(item) + "\n"
+    if item.get("ai_visuals"):
+        c += "Some background visuals are AI-generated abstract art (no real people).\n"
+    if item.get("stock_used"):
+        c += "Stock photos are illustrative and do not show the people in the news.\n"
     tags = "#hardhouse #trance #psytrance #harddance #dj #edm #electronicmusic #clubbing #festival"
     art = artists_in(item)
     c = "\n".join(ln for ln in c.split("\n") if not is_css(ln))   # last safety net
@@ -1445,17 +1458,222 @@ def find_subject_photos(item, need=4):
     imgs, urls = download_photos([u for u, _ in found], want=need - len(have), known=have)
     if not imgs:
         return False
-    base_credit = (item.get("photo_credit") or ("courtesy of " + item["fonte"])) if have and item.get("fonte") else ""
+    merge_credit(item, have, [cred.get(u, "") for u in urls])
     item["imgs"] = have + imgs
     item["img_urls"] = list(item.get("img_urls") or []) + urls
     item["img"] = item["imgs"][0]
-    names_c = [base_credit] if base_credit else []
-    for u in urls:
-        c = cred.get(u, "")
-        if c and c not in names_c:
-            names_c.append(c)
-    item["photo_credit"] = ", ".join(names_c)
     print("Photos added from the search: %d | credit: %s" % (len(imgs), item["photo_credit"]))
+    return True
+
+
+SCENE_QUERIES = {
+    "hard": ["rave crowd lasers", "dj nightclub purple lights", "festival crowd night lights", "dj mixing neon club", "hands up crowd rave"],
+    "trance": ["festival crowd lasers night", "dj festival stage lights", "crowd hands up sunset festival", "dj turntables neon", "laser show concert"],
+    "default": ["dj nightclub lights", "festival crowd night", "rave lasers crowd", "dj mixer closeup neon", "electronic music festival stage"],
+}
+AI_SCENES = [
+    "volumetric laser beams cutting through dark haze, deep violet and magenta light, empty club space",
+    "abstract flowing waveforms of purple light on black, glossy chrome ribbons, depth of field",
+    "tunnel of neon light rings in perspective, violet and indigo glow, fog",
+    "macro of a vinyl record groove with purple light reflections, shallow depth of field, dark",
+    "silhouettes-free festival stage lights and beams from behind, no people, dark atmosphere, violet haze",
+    "abstract liquid metal shapes in deep purple and black, soft studio light, high detail",
+]
+
+
+def scene_kind(item):
+    t = ((item.get("titolo") or "") + " " + (item.get("riassunto") or "")).lower()
+    if re.search(r"hard ?house|hard ?dance|hardstyle|hardcore|gabber", t):
+        return "hard"
+    if "trance" in t:
+        return "trance"
+    return "default"
+
+
+def pexels_photos(item, want):
+    """Generic scene photos (crowd, lasers, DJ) from Pexels: real photos, free licence, no watermark. They do NOT show the artist."""
+    key = os.environ.get("PEXELS_API_KEY", "").strip()
+    if not key or want <= 0:
+        return []
+    rnd = random.Random(int(hashlib.sha1(item["id"].encode()).hexdigest()[:8], 16))
+    queries = list(SCENE_QUERIES[scene_kind(item)])
+    rnd.shuffle(queries)
+    out = []
+    for q in queries[:4]:
+        try:
+            r = requests.get("https://api.pexels.com/v1/search", headers={"Authorization": key}, timeout=25,
+                             params={"query": q, "per_page": 12, "orientation": "square" if rnd.random() < 0.3 else "landscape", "size": "large"})
+            r.raise_for_status()
+            photos = r.json().get("photos", [])
+            rnd.shuffle(photos)
+            for p in photos[:6]:
+                src = p.get("src", {})
+                u = src.get("large2x") or src.get("large") or src.get("original")
+                if u:
+                    out.append((u, "Pexels / " + (p.get("photographer") or "photographer")))
+        except Exception as e:
+            print("Pexels search failed:", str(e)[:80])
+    return out
+
+
+def pixabay_photos(item, want):
+    """Generic scene photos from Pixabay (free key PIXABAY_API_KEY, free licence, no attribution needed). They do NOT show the artist."""
+    key = os.environ.get("PIXABAY_API_KEY", "").strip()
+    if not key or want <= 0:
+        return []
+    rnd = random.Random(int(hashlib.sha1(item["id"].encode()).hexdigest()[:8], 16) + 1)
+    queries = list(SCENE_QUERIES[scene_kind(item)])
+    rnd.shuffle(queries)
+    out = []
+    for q in queries[:4]:
+        try:
+            r = requests.get("https://pixabay.com/api/", timeout=25, params={
+                "key": key, "q": q, "image_type": "photo", "min_width": 1200, "min_height": 800, "safesearch": "true", "per_page": 15, "order": "popular"})
+            r.raise_for_status()
+            hits = r.json().get("hits", [])
+            rnd.shuffle(hits)
+            for p in hits[:6]:
+                u = p.get("largeImageURL") or p.get("webformatURL")
+                if u:
+                    out.append((u, "Pixabay / " + (p.get("user") or "photographer")))
+        except Exception as e:
+            print("Pixabay search failed:", str(e)[:80])
+    return out
+
+
+COMMONS_SCENE = ["crowd festival night", "laser show", "stage lights concert", "nightclub interior", "festival stage"]
+
+
+def commons_scene_photos(item, want):
+    """No key needed: generic crowd / lights / stage photos from Wikimedia Commons. Only CC0, public domain or CC BY (no share-alike),
+    large files, no posters or logos. They do NOT show the artist."""
+    if want <= 0:
+        return []
+    rnd = random.Random(int(hashlib.sha1(item["id"].encode()).hexdigest()[:8], 16) + 2)
+    queries = list(COMMONS_SCENE)
+    rnd.shuffle(queries)
+    out = []
+    for q in queries[:3]:
+        try:
+            r = requests.get("https://commons.wikimedia.org/w/api.php", headers=WIKI_UA, timeout=25, params={
+                "action": "query", "generator": "search", "gsrsearch": q + " filetype:bitmap", "gsrnamespace": 6, "gsrlimit": 30, "prop": "imageinfo",
+                "iiprop": "url|size|extmetadata", "iiurlwidth": 1800, "format": "json"})
+            pages = list((r.json().get("query", {}).get("pages", {})).values())
+            rnd.shuffle(pages)
+            for p in pages:
+                ii = (p.get("imageinfo") or [{}])[0]
+                meta_ = ii.get("extmetadata") or {}
+                lic = (meta_.get("LicenseShortName") or {}).get("value", "")
+                title = norm_name(p.get("title", ""))
+                if not re.search(r"\.(jpe?g)$", ii.get("url", ""), re.I) or re.search(r"logo|poster|flyer|map|cover|album|portrait|interview|diagram|screenshot", title):
+                    continue
+                if ii.get("width", 0) < 1600 or ii.get("height", 0) < 900:
+                    continue
+                if not (re.match(r"(CC0|Public domain|PD)", lic, re.I) or (re.match(r"CC BY", lic, re.I) and "SA" not in lic.upper())):
+                    continue
+                who = clean((meta_.get("Artist") or {}).get("value", ""))[:40]
+                out.append((ii.get("thumburl") or ii.get("url"), "Wikimedia Commons%s (%s)" % (" / " + who if who else "", lic)))
+                if len(out) >= want * 3:
+                    return out
+        except Exception as e:
+            print("Commons scene search failed:", str(e)[:80])
+    return out
+
+
+def merge_credit(item, have, new_credits):
+    """Photos credit line = article source (if the article's photos are kept) + the sites where the new photos came from."""
+    base = (item.get("photo_credit") or ("courtesy of " + item["fonte"] if item.get("fonte") else "")) if have else ""
+    parts = [base] if base else []
+    for c in new_credits:
+        if c and c not in parts:
+            parts.append(c)
+    item["photo_credit"] = ", ".join(parts)
+
+
+def add_scene_photos(item, need):
+    """Still not enough photos: generic scene photos (Pexels / Pixabay if you have a key, otherwise Wikimedia Commons), clearly credited as stock."""
+    have = list(item.get("imgs") or [])
+    want = need - len(have)
+    found = pexels_photos(item, want) + pixabay_photos(item, want)
+    if len(found) < want * 2:
+        found += commons_scene_photos(item, want)     # no key needed
+    if not found:
+        return False
+    cred = {u: c for u, c in found}
+    imgs, urls = download_photos([u for u, _ in found], want=need - len(have), known=have)
+    if not imgs:
+        return False
+    merge_credit(item, have, ["%s (stock)" % cred.get(u, "stock") for u in urls])
+    item["imgs"] = have + imgs
+    item["img_urls"] = list(item.get("img_urls") or []) + urls
+    item["img"] = item["imgs"][0]
+    item["stock_used"] = True
+    print("Stock photos added: %d | credit: %s" % (len(imgs), item["photo_credit"]))
+    return True
+
+
+def gemini_image(prompt, key):
+    """One abstract background from a Gemini image model. Returns a PIL image or None."""
+    names = []
+    try:
+        r = requests.get(GEMINI_URL + "/models", params={"key": key, "pageSize": 200}, timeout=30)
+        for m in r.json().get("models", []):
+            n = m.get("name", "").replace("models/", "")
+            if "image" in n and "generateContent" in m.get("supportedGenerationMethods", []) and not re.search(r"preview|exp|imagen", n):
+                names.append(n)
+    except Exception as e:
+        print("Gemini image models list failed:", str(e)[:80])
+    names = sorted(names, key=lambda n: ("flash" not in n, n), reverse=False)[:3] or ["gemini-3.1-flash-image"]
+    for model in names:
+        for cfg in ({"responseModalities": ["IMAGE"], "imageConfig": {"aspectRatio": "1:1"}}, {"responseModalities": ["TEXT", "IMAGE"]}):
+            try:
+                r = requests.post("%s/models/%s:generateContent" % (GEMINI_URL, model), params={"key": key}, timeout=120,
+                                  json={"contents": [{"parts": [{"text": prompt}]}], "generationConfig": cfg})
+                if r.status_code >= 400:
+                    continue
+                for part in r.json()["candidates"][0]["content"]["parts"]:
+                    d = part.get("inlineData") or part.get("inline_data")
+                    if d and d.get("data"):
+                        return Image.open(io.BytesIO(base64.b64decode(d["data"]))).convert("RGB")
+            except Exception as e:
+                print("Gemini image failed:", model, str(e)[:80])
+    return None
+
+
+def add_abstract_backgrounds(item, need):
+    """Last resort (only if config 'sfondi_ai' is true): abstract light / laser backgrounds made with Gemini, in the HRTZ purple palette.
+    Never people, never text. Marked as AI-generated in the caption and in the dossier."""
+    key = os.environ.get("GEMINI_API_KEY", "").strip()
+    have = list(item.get("imgs") or [])
+    if not key or not CFG.get("sfondi_ai", True) or len(have) >= need:
+        return False
+    rnd = random.Random(int(hashlib.sha1(item["id"].encode()).hexdigest()[:8], 16))
+    scenes = list(AI_SCENES)
+    rnd.shuffle(scenes)
+    added = []
+    hashes = [ahash(i) for i in have]
+    for sc in scenes:
+        if len(have) + len(added) >= need:
+            break
+        im = gemini_image("Abstract atmospheric background for a premium electronic music news post: %s. Dark, moody, cinematic, "
+                          "fine film grain, square format. Absolutely no people, no faces, no text, no letters, no logos, no watermark." % sc, key)
+        if im is None or min(im.size) < 700:
+            continue
+        h = ahash(im)
+        if any(same_photo(h, x) for x in hashes):
+            continue
+        hashes.append(h)
+        grain = Image.effect_noise(im.size, 14).convert("RGB")
+        im = ImageChops.add(im, grain.point(lambda v: v // 14))   # same fine grain as the template
+        added.append(im)
+    if not added:
+        return False
+    merge_credit(item, have, ["abstract visuals generated with AI"])
+    item["imgs"] = have + added
+    item["img_urls"] = list(item.get("img_urls") or []) + ["ai-generated"] * len(added)
+    item["img"] = item["imgs"][0]
+    item["ai_visuals"] = True
+    print("AI abstract backgrounds added: %d" % len(added))
     return True
 
 
@@ -1490,6 +1708,10 @@ def post(item, history):
     need = len(slide_kinds(item, trim=False)) - 1     # photo pages (every page except the last one); each needs a different photo
     if len(item.get("imgs") or []) < need:
         find_subject_photos(item, need)
+    if len(item.get("imgs") or []) < need:     # still short: generic scene photos (stock), then abstract AI backgrounds
+        add_scene_photos(item, need)
+    if len(item.get("imgs") or []) < need:
+        add_abstract_backgrounds(item, need)
     if len(item.get("imgs") or []) < 2:   # rule: cover + at least one text page, each with its own real photo
         print("Skipped: fewer than 2 different authentic photos for this news:", item["titolo"][:80])
         if item.get("paras"):
