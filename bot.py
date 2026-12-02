@@ -559,14 +559,13 @@ def draw_text(d, testo, x, y, maxw, size_max, size_min, max_righe, colore=WHITE,
     return y
 
 
-def fit_photo(im, w, h, focus_y=0.35):
-    """Crop the photo to w x h. focus_y = vertical point of the photo to keep in the middle of the crop
-    (0 = top edge, 1 = bottom edge): 0.35 normally, 0.15 for low strips so heads and faces stay in."""
-    r = max(w / im.width, h / im.height)
+def fit_photo(im, w, h, focus_y=0.35, zoom=1.0, focus_x=0.5):
+    """Crop the photo to w x h. focus_y / focus_x = point of the photo kept in the middle of the crop (0 = top/left edge, 1 = bottom/right edge).
+    zoom > 1 enlarges the photo (used when the same photo appears on more than one page, so the pages do not look identical)."""
+    r = max(w / im.width, h / im.height) * zoom
     im = im.resize((int(im.width * r) + 1, int(im.height * r) + 1), Image.LANCZOS)
-    x = (im.width - w) // 2
-    y = int(focus_y * im.height - h / 2)
-    y = max(0, min(im.height - h, y))
+    x = max(0, min(im.width - w, int(focus_x * im.width - w / 2)))
+    y = max(0, min(im.height - h, int(focus_y * im.height - h / 2)))
     return im.crop((x, y, x + w, y + h))
 
 
@@ -607,6 +606,40 @@ def credit(img, d, x, y, text):
     w = int(d.textlength(text, font=f)) + 16
     d.rectangle([x, y - 26, x + w, y], fill=(10, 10, 11))
     d.text((x + 8, y - 23), text, font=f, fill=GREY)
+
+
+def shade(img, x0, y0, x1, y1, alpha=185):
+    """Soft dark panel under the text (the photo shows through a little)."""
+    img.paste(Image.new("RGB", (x1 - x0, y1 - y0), (9, 8, 13)), (x0, y0), Image.new("L", (x1 - x0, y1 - y0), alpha))
+    d = ImageDraw.Draw(img)
+    d.rectangle([x0, y0, x0 + 6, y1], fill=PURPLE)
+
+
+PANEL_X0, PANEL_X1, PANEL_BOTTOM, PAD = X0, X0 + W0, 920, 30
+STORY_MAX = 600   # tallest text panel
+
+
+def photo_page(item, idx, lay):
+    """Full-page photo background (inside the frame), a little darker at top and bottom so header and footer stay readable.
+    Returns (image, drawer, info for the dossier)."""
+    img = background()
+    lay = lay or {}
+    FX0, FY0, FX1, FY1 = 80, 76, S - 80, S - 76
+    im, url = pick(item, idx)
+    if lay.get("photo_index") is not None and item.get("imgs"):
+        im, url = pick(item, lay["photo_index"] % len(item["imgs"]))
+    if im is not None:
+        ph = fit_photo(im, FX1 - FX0, FY1 - FY0, lay.get("focus_y", 0.3), lay.get("zoom", 1.0), lay.get("focus_x", 0.5))
+        img.paste(darken(ph, 0.45, 0.6), (FX0, FY0))
+        info = dict(type="photo", photo_url=url, credit="Photo: courtesy of " + (item.get("fonte") or "the source"),
+                    article=item.get("link_vero") or item.get("link", ""), zoom=lay.get("zoom", 1.0))
+        d = ImageDraw.Draw(img)
+    else:
+        d = ImageDraw.Draw(img)
+        motif(img, d, item, X0, 215, W0, 480)
+        info = dict(type="graphic", note="no authentic photo found: sober audio-bars graphic with the artist or the kind of news")
+    d.rectangle([78, 74, S - 78, S - 74], outline=PURPLE, width=2)
+    return img, d, info
 
 
 def slide_cover(item, issue, tot):
@@ -722,54 +755,26 @@ STORY_BOTTOM = 880
 
 def story_text_h(sents, size):
     """Height of the points of the summary page (same rules as the drawing)."""
-    return sum(min(6, len(wrap_px(s, font(size), W0 - 50))) * int(size * 1.3) + 22 for s in sents)
+    return sum(min(6, len(wrap_px(s, font(size), W0 - 2 * PAD - 36))) * int(size * 1.3) + 20 for s in sents)
 
 
 def plan_story(item):
-    """Layout agent, page 2: measures the text and chooses photo height and text size.
-    Little text -> taller photo (up to 520 px) and bigger text (up to 52 px, 60 px if there is only one sentence).
-    A lot of text -> as before (34 px, photo 190-340 px). Rule: the empty space under the text is at most 15% of the page area."""
+    """Layout agent, page 2: the photo is the whole background and the text sits on a panel that is exactly as tall as the text.
+    So there is never empty black space: little text -> bigger letters (up to 52 px, 60 px for one sentence) and a small panel;
+    a lot of text -> smaller letters (down to 26 px), then fewer points, so the panel never gets taller than 600 px."""
     sents = list(item.get("pts") or sentences(item["riassunto"]) or [item["riassunto"][:400]])[:4]
-    area, head = STORY_BOTTOM - STORY_TOP, 40 + 58
-
-    def room(sz, ss):
-        return area - head - story_text_h(ss, sz)
-
-    def empty(sz, ss, ph):
-        return area - (ph + head + story_text_h(ss, sz))
-
-    size = 34
-    while room(size, sents) < 190 and size > 26:
-        size -= 2
-    while room(size, sents) < 150 and len(sents) > 2:
+    over = 2 * PAD + 38 + 22
+    while True:
+        top = 60 if len(sents) == 1 else 50
+        size = top
+        while size > 26 and over + story_text_h(sents, size) > STORY_MAX:
+            size -= 2
+        if over + story_text_h(sents, size) <= STORY_MAX or len(sents) <= 1:
+            break
         sents = sents[:-1]
-    little = size == 34 and story_text_h(sents, 34) < 0.5 * (area - 340 - head)   # fills less than half of the space under the photo
-    variant = "standard (a lot of text)"
-    if little:
-        variant = "little text: taller photo + bigger text"
-        top_size = 60 if len(sents) == 1 else 52
-        for sz in range(34, top_size + 1, 2):
-            if room(sz, sents) >= 260:
-                size = sz
-        ph = max(130, min(room(size, sents), 520))
-    else:
-        ph = max(130, min(room(size, sents), 340))
-    if empty(size, sents, ph) > 0.15 * area:        # too much black: first a bigger photo, then bigger text
-        ph = max(130, min(room(size, sents), 520))
-        variant += " + photo enlarged"
-        if empty(size, sents, ph) > 0.15 * area:
-            best = (empty(size, sents, ph), size, ph)
-            for sz in range(size + 2, (60 if len(sents) == 1 else 52) + 1, 2):
-                if room(sz, sents) < 190:
-                    break
-                p = max(130, min(room(sz, sents), 520))
-                e = empty(sz, sents, p)
-                if e < best[0]:
-                    best = (e, sz, p)
-            _, size, ph = best
-            variant += " + text enlarged"
-    return dict(variant=variant, font=size, photo_h=ph, points=len(sents), sents=sents,
-                empty_px=empty(size, sents, ph), empty_pct=round(100 * empty(size, sents, ph) / area, 1))
+    panel_h = over + story_text_h(sents, size)
+    return dict(variant="photo background + text panel", font=size, panel_h=panel_h, points=len(sents), sents=sents,
+                empty_px=0, empty_pct=0.0)
 
 
 def slide_kinds(item):
@@ -780,36 +785,41 @@ def slide_kinds(item):
 
 
 def layout_agent(item, plan_kinds):
-    """Layout agent: runs after the journalist and before make_slides. Measures text and photos and decides, page by page,
-    how to lay it out (sizes, which photo, where to keep the focus). The choices go in item['layout'] and in the dossier (.json)."""
+    """Layout agent: runs after the journalist and before make_slides. Decides, page by page, which photo is the background
+    (never the same crop twice: a photo that comes back is zoomed in and moved sideways), and the size of the text.
+    The choices go in item['layout'] and in the dossier (.json)."""
+    slots = {"story": 1, "quote": 2, "detail": 3}
+    imgs = item.get("imgs") or []
+    used = {0: 1} if imgs else {}     # the cover already uses photo 0
     focus = {}
-    slots = {"story": 1, "quote": 2, "detail": 3, "final": 0}
-    heights = {"quote": 230, "detail": 280, "final": LOW_STRIP}
 
-    def photo(kind, h):
-        imgs = item.get("imgs") or []
+    def photo(kind):
         if not imgs:
             return dict(photo_index=None, note="no photo: sober graphic")
-        low = h <= LOW_STRIP
-        k = pick_wide(item) if low else slots[kind] % len(imgs)
+        k = slots[kind] % len(imgs)
+        n = used.get(k, 0)
+        used[k] = n + 1
         if k not in focus:
             focus[k] = gemini_focus(imgs[k])
-        f, how = (0.15 if low else 0.35), ("rule: low strip, focus high" if low else "rule: normal")
+        f, how = 0.3, "rule: normal"
         if focus[k] is not None:
             f, how = focus[k], "Gemini: faces at this height"
-        return dict(photo_index=k, photo_ratio=round(imgs[k].width / imgs[k].height, 2), focus_y=round(f, 2), focus_how=how)
+        zoom = round(1.0 + 0.3 * n, 2)
+        fx = 0.5 if n == 0 else (0.28 if n % 2 else 0.72)
+        return dict(photo_index=k, photo_ratio=round(imgs[k].width / imgs[k].height, 2), focus_y=round(f, 2), focus_x=fx, zoom=zoom, focus_how=how)
 
     lay = {}
     for kind in plan_kinds:
         if kind == "cover":
             lay["cover"] = dict(note="whole page headline, photo darkened behind it")
         elif kind == "story":
-            p = plan_story(item)
-            lay["story"] = dict(p, **photo("story", p["photo_h"]))
+            lay["story"] = dict(plan_story(item), **photo("story"))
+        elif kind == "final":
+            lay["final"] = dict(note="no photo: full-screen question in the centre, big faint '?' and a comment cue as fillers")
         else:
-            lay[kind] = dict(photo_h=heights[kind], **photo(kind, heights[kind]))
+            lay[kind] = dict(variant="photo background + text panel", **photo(kind))
     item["layout"] = lay
-    print("Layout agent:", {k: (v.get("variant") or "photo %s" % v.get("photo_h", "")) for k, v in lay.items()})
+    print("Layout agent:", {k: (v.get("variant") or v.get("note", "")[:40]) for k, v in lay.items()})
     return lay
 
 
@@ -865,92 +875,120 @@ def label_of(item):
 
 
 def slide_detail(item, issue, n, tot, idx):
-    """One useful extra detail: context or a checked curiosity (only made when there is one)."""
-    img = background()
+    """One useful extra detail: context or a checked curiosity (only made when there is one). Photo behind, text on a panel."""
+    img, d, info = photo_page(item, idx, (item.get("layout") or {}).get("detail"))
+    iw = W0 - 2 * PAD
+    size, lines = 50, []
+    while True:
+        lines = wrap_px(item["detail"], font(size, True), iw)
+        if (len(lines) <= 8 and len(lines) * int(size * 1.25) <= STORY_MAX - 2 * PAD - 60) or size <= 30:
+            break
+        size -= 2
+    lines = lines[:8]
+    ph = 2 * PAD + 38 + 24 + len(lines) * int(size * 1.25)
+    y0 = PANEL_BOTTOM - ph
+    shade(img, PANEL_X0, y0, PANEL_X1, PANEL_BOTTOM)
     d = ImageDraw.Draw(img)
-    info = visual(img, d, item, idx, X0, 215, W0, 280, (item.get("layout") or {}).get("detail"))
-    y = 540
-    tag(d, X0, y, "DID YOU KNOW" if item.get("fatto") else "CONTEXT")
-    y += 70
-    draw_text(d, item["detail"], X0, y, W0, 50, 30, 8, WHITE, True, 1.25)
+    tag(d, PANEL_X0 + PAD, y0 + PAD, "DID YOU KNOW" if item.get("fatto") else "CONTEXT")
+    y = y0 + PAD + 38 + 24
+    for ln in lines:
+        d.text((PANEL_X0 + PAD, y), ln, font=font(size, True), fill=WHITE)
+        y += int(size * 1.25)
     chrome(img, label_of(item), issue, n, tot)
-    return img, dict(kind="context", text=item["detail"], image=info, layout="picture on top, tag, one detail in bold")
+    return img, dict(kind="context", text=item["detail"], image=info, layout="photo background, text panel at the bottom: tag + one detail in bold")
 
 
 def slide_final(item, issue, n, tot, idx):
-    """Last page: main source in short form + one simple question for the audience. Photo strip 260 px (heads stay in)."""
+    """Last page: no photo. The question for the community is in the centre of the page, with two light fillers
+    (a big faint question mark and a 'comment below' cue) and the source in small letters at the bottom."""
     img = background()
     d = ImageDraw.Draw(img)
-    lay = (item.get("layout") or {}).get("final") or {}
-    sh = lay.get("photo_h", LOW_STRIP)
-    info = visual(img, d, item, idx, X0, 215, W0, sh, lay)
-    y = 215 + sh + 22
-    d.text((X0, y), "SOURCE", font=font(26, True), fill=PURPLE)
-    y += 38
+    q = item["question"]
+    # filler 1: big faint '?' in the lower right corner of the frame
+    fq = font(620, True)
+    bb = d.textbbox((0, 0), "?", font=fq)
+    d.text((S - 118 - (bb[2] - bb[0]) - bb[0], 905 - (bb[3] - bb[1]) - bb[1]), "?", font=fq, fill=(31, 22, 54))
+    # the question, centred
+    iw = W0 - 60
+    qs = 66
+    while qs > 34 and len(wrap_px(q, font(qs, True), iw)) > 5:
+        qs -= 2
+    lines = wrap_px(q, font(qs, True), iw)
+    lh = int(qs * 1.2)
+    block = 38 + 34 + len(lines) * lh
+    y = (S - block) // 2 - 20
+    f = font(22, True)
+    tw = int(d.textlength("YOUR TAKE", font=f)) + 28
+    d.rectangle([(S - tw) // 2, y, (S + tw) // 2, y + 38], fill=PURPLE)
+    d.text(((S - tw) // 2 + 14, y + 6), "YOUR TAKE", font=f, fill=(15, 10, 25))
+    y += 38 + 34
+    for ln in lines:
+        d.text(((S - d.textlength(ln, font=font(qs, True))) // 2, y), ln, font=font(qs, True), fill=WHITE)
+        y += lh
+    # filler 2: comment cue under the question (small purple square, line of text, little arrow pointing down)
+    y += 26
+    cue = "COMMENT BELOW"
+    fc = font(24, True)
+    cw = int(d.textlength(cue, font=fc))
+    cx = (S - cw) // 2
+    d.text((cx, y), cue, font=fc, fill=PURPLE)
+    ax = S // 2
+    d.polygon([(ax - 11, y + 44), (ax + 11, y + 44), (ax, y + 60)], fill=PURPLE)
+    # source in small letters
     outlet = item.get("fonte") or "HRTZ CULTURE archive"
-    size = 48
-    while size > 30 and font(size, True).getlength(outlet) > W0:
-        size -= 2
-    d.text((X0, y), outlet, font=font(size, True), fill=WHITE)
-    y += int(size * 1.2)
     link = item.get("link_vero") or item.get("link", "")
     dom = urlparse(link).netloc.replace("www.", "") if link.startswith("http") and "news.google.com" not in link else ""
-    if dom:
-        d.text((X0, y), dom, font=font(24), fill=GREY)
-        y += 34
-    y += 14
-    d.line([X0, y, X0 + W0, y], fill=(60, 45, 95), width=1)
-    y += 18
-    tag(d, X0, y, "YOUR TAKE")
-    y += 54
-    qs = 44                                        # the question takes the space that is left, never goes under the footer
-    while qs > 28 and len(wrap_px(item["question"], font(qs, True), W0)) * int(qs * 1.2) > 925 - y:
-        qs -= 2
-    draw_text(d, item["question"], X0, y, W0, qs, qs, max(1, (925 - y) // int(qs * 1.2)), WHITE, True, 1.2)
+    src = "SOURCE: " + outlet + ((" · " + dom) if dom else "")
+    fs = font(22)
+    d.text(((S - d.textlength(src, font=fs)) // 2, 890), src, font=fs, fill=GREY)
     chrome(img, label_of(item), issue, n, tot)
-    return img, dict(kind="source_and_question", text=dict(source=outlet, link=link, question=item["question"]),
-                     image=info, layout="picture strip on top (%d px), source, tag YOUR TAKE and the question" % sh)
+    return img, dict(kind="source_and_question", text=dict(source=outlet, link=link, question=q),
+                     image=dict(type="none", note="full-screen question page, no photo"),
+                     layout="no photo: question centred, big faint '?' and a comment cue as fillers, source small at the bottom")
 
 
 def slide_story(item, issue, n, tot, idx):
-    """Summary page: a picture and the main points, in short clear sentences. The layout agent chose the sizes."""
-    img = background()
-    d = ImageDraw.Draw(img)
+    """Summary page: the photo is the background, the main points sit on a panel at the bottom. The layout agent chose the sizes."""
+    img, d, info = photo_page(item, idx, (item.get("layout") or {}).get("story"))
     lay = (item.get("layout") or {}).get("story") or plan_story(item)
-    sents, size, ph_h = lay.get("sents") or plan_story(item)["sents"], lay["font"], lay["photo_h"]
-    top = STORY_TOP
-    info = visual(img, d, item, idx, X0, top, W0, ph_h, lay)
-    y = top + ph_h + 40
-    d.text((X0, y), "THE STORY", font=font(28, True), fill=PURPLE)
-    y += 58
+    sents, size, ph = lay.get("sents") or plan_story(item)["sents"], lay["font"], lay["panel_h"]
+    y0 = PANEL_BOTTOM - ph
+    shade(img, PANEL_X0, y0, PANEL_X1, PANEL_BOTTOM)
+    d = ImageDraw.Draw(img)
+    tag(d, PANEL_X0 + PAD, y0 + PAD, "THE STORY")
+    y = y0 + PAD + 38 + 22
     for s in sents:
-        d.rectangle([X0, y + int(size * 0.35), X0 + 14, y + int(size * 0.35) + 14], fill=PURPLE)
-        y = draw_text(d, s, X0 + 40, y, W0 - 50, size, size, 6) + 22
+        d.rectangle([PANEL_X0 + PAD, y + int(size * 0.35), PANEL_X0 + PAD + 14, y + int(size * 0.35) + 14], fill=PURPLE)
+        y = draw_text(d, s, PANEL_X0 + PAD + 36, y, W0 - 2 * PAD - 36, size, size, 6, WHITE, False, 1.3) + 20
     chrome(img, label_of(item), issue, n, tot)
     return img, dict(kind="summary", text=sents, image=info,
-                     layout="picture on top, tag THE STORY, then the points with purple squares")
+                     layout="photo background, text panel at the bottom: tag THE STORY, then the points with purple squares")
 
 
 def slide_quote(item, issue, n, tot, idx):
-    """A real quote, word for word, with who said it and where it comes from."""
-    img = background()
-    d = ImageDraw.Draw(img)
+    """A real quote, word for word, with who said it and where it comes from. Photo behind, text on a panel."""
+    img, d, info = photo_page(item, idx, (item.get("layout") or {}).get("quote"))
     q = item["quotes"][0]
-    y = 215
-    info = visual(img, d, item, idx, X0, y, W0, 230, (item.get("layout") or {}).get("quote"))
-    y += 270
-    d.text((X0, y - 20), "“", font=font(150, True), fill=PURPLE)
-    y += 100
-    text = q["text"]
+    iw = W0 - 2 * PAD
     size = 46
-    while size > 28 and len(wrap_px(text, font(size, True), W0)) * int(size * 1.25) > 800 - y:
+    while size > 28 and len(wrap_px(q["text"], font(size, True), iw)) * int(size * 1.25) > STORY_MAX - 2 * PAD - 80 - 90:
         size -= 2
-    y = draw_text(d, text, X0, y, W0, size, size, 12, WHITE, True, 1.25) + 24
-    d.text((X0, min(y, 820)), "— " + q["who"], font=font(28, True), fill=PURPLE)
-    d.text((X0, min(y, 820) + 42), "Source: " + (item.get("fonte") or ""), font=font(22), fill=GREY)
+    lines = wrap_px(q["text"], font(size, True), iw)[:10]
+    ph = 2 * PAD + 70 + len(lines) * int(size * 1.25) + 20 + 40 + 34
+    y0 = PANEL_BOTTOM - ph
+    shade(img, PANEL_X0, y0, PANEL_X1, PANEL_BOTTOM)
+    d = ImageDraw.Draw(img)
+    d.text((PANEL_X0 + PAD, y0 + PAD - 40), "“", font=font(150, True), fill=PURPLE)
+    y = y0 + PAD + 70
+    for ln in lines:
+        d.text((PANEL_X0 + PAD, y), ln, font=font(size, True), fill=WHITE)
+        y += int(size * 1.25)
+    y += 20
+    d.text((PANEL_X0 + PAD, y), "— " + q["who"], font=font(28, True), fill=PURPLE)
+    d.text((PANEL_X0 + PAD, y + 40), "Source: " + (item.get("fonte") or ""), font=font(22), fill=GREY)
     chrome(img, label_of(item), issue, n, tot)
     return img, dict(kind="quote", text=q["text"], speaker=q["who"], quote_source=item.get("link_vero") or item.get("link", ""),
-                     image=info, layout="picture on top, big quote mark, quote in bold, speaker and source under it")
+                     image=info, layout="photo background, text panel at the bottom: big quote mark, quote in bold, speaker and source")
 
 
 def make_slides(item, issue):
