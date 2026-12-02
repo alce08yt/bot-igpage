@@ -23,16 +23,30 @@
   {
    "kind": "summary",
    "text": [
-    "Charlotte de Witte joins psytrance duo Avalon & GMS for 'The Portal', an 11-minute genre fusion out November 26th on KNTXT."
+    "The trio’s debut team-up, ‘ The Portal ‘, arrived November 26th on de Witte’s own label KNTXT , landing on both digital platforms and vinyl.",
+    "That version is accompanied by standalone techno and psytrance edits that pull the track’s DNA apart into more dancefloor-friendly, genre-specific cuts.",
+    "She described the result as guided by the words of Chicago, a friend of the group who passed away just before work on the EP began."
    ],
+   "image": {
+    "type": "photo",
+    "photo_url": "https://www.edmtunes.com/wp-content/uploads/2026/11/3802ffec-9f2d-7921-e6da-272a6fcbda1d.jpg",
+    "credit": "Photo: courtesy of EDMTunes",
+    "article": "https://www.edmtunes.com/2026/11/27/charlotte-de-witte-avalon-gms-the-portal/"
+   },
+   "layout": "picture on top, tag THE STORY, then the points with purple squares",
+   "slide": 2
+  },
+  {
+   "kind": "context",
+   "text": "This collaboration has been a long time coming.",
    "image": {
     "type": "photo",
     "photo_url": "https://www.edmtunes.com/wp-content/uploads/2026/11/1bdff080-922a-41f8-b2fc-3cbc2ebf9af7.png",
     "credit": "Photo: courtesy of EDMTunes",
     "article": "https://www.edmtunes.com/2026/11/27/charlotte-de-witte-avalon-gms-the-portal/"
    },
-   "layout": "picture on top, tag THE STORY, then the points with purple squares",
-   "slide": 2
+   "layout": "picture on top, tag, one detail in bold",
+   "slide": 3
   },
   {
    "kind": "source_and_question",
@@ -47,9 +61,45 @@
     "credit": "Photo: courtesy of EDMTunes",
     "article": "https://www.edmtunes.com/2026/11/27/charlotte-de-witte-avalon-gms-the-portal/"
    },
-   "layout": "picture strip on top, source, tag YOUR TAKE and the question",
-   "slide": 3
+   "layout": "picture strip on top (260 px), source, tag YOUR TAKE and the question",
+   "slide": 4
   }
  ],
- "caption": "Charlotte de Witte, Avalon & GMS Team Up on ‘The Portal’\n\nCharlotte de Witte joins psytrance duo Avalon & GMS for 'The Portal', an 11-minute genre fusion out November 26th on KNTXT. .tdi_15{min-height:0}.tdi_15:before{content:'';display:block;width:100vw;height:100%;position:absolute;left:50%;transform:translateX(-50%);box-shadow:0px 6px 8px 0px rgba(0,0,0,0.08);z-index:20;pointer-events:none}.td-header-desktop-wrap{position:fixed;top:0;bottom:auto}@media…\n\nFollow @hrtz.culture for daily hard house & trance news.\n\nSource: EDMTunes - https://www.edmtunes.com/2026/11/27/charlotte-de-witte-avalon-gms-the-portal/\nPhotos: courtesy of EDMTunes\n\n#hardhouse #trance #psytrance #harddance #dj #edm #electronicmusic #clubbing #festival"
+ "layout": {
+  "cover": {
+   "note": "whole page headline, photo darkened behind it"
+  },
+  "story": {
+   "variant": "standard (a lot of text)",
+   "font": 28,
+   "photo_h": 192,
+   "points": 3,
+   "sents": [
+    "The trio’s debut team-up, ‘ The Portal ‘, arrived November 26th on de Witte’s own label KNTXT , landing on both digital platforms and vinyl.",
+    "That version is accompanied by standalone techno and psytrance edits that pull the track’s DNA apart into more dancefloor-friendly, genre-specific cuts.",
+    "She described the result as guided by the words of Chicago, a friend of the group who passed away just before work on the EP began."
+   ],
+   "empty_px": 0,
+   "empty_pct": 0.0,
+   "photo_index": 0,
+   "photo_ratio": 1.0,
+   "focus_y": 0.15,
+   "focus_how": "rule: low strip, focus high"
+  },
+  "detail": {
+   "photo_h": 280,
+   "photo_index": 1,
+   "photo_ratio": 1.0,
+   "focus_y": 0.35,
+   "focus_how": "rule: normal"
+  },
+  "final": {
+   "photo_h": 260,
+   "photo_index": 0,
+   "photo_ratio": 1.0,
+   "focus_y": 0.15,
+   "focus_how": "rule: low strip, focus high"
+  }
+ },
+ "caption": "Charlotte de Witte, Avalon & GMS Team Up on ‘The Portal’\n\nThe trio’s debut team-up, ‘ The Portal ‘, arrived November 26th on de Witte’s own label KNTXT , landing on both digital platforms and vinyl. That version is accompanied by standalone techno and psytrance edits that pull the track’s DNA apart into more dancefloor-friendly, genre-specific cuts. She described the result as guided by the words of Chicago, a friend of the group who passed away just before work on the EP began.\n\nFollow @hrtz.culture for daily hard house & trance news.\n\nSource: EDMTunes - https://www.edmtunes.com/2026/11/27/charlotte-de-witte-avalon-gms-the-portal/\nPhotos: courtesy of EDMTunes\n\n#hardhouse #trance #psytrance #harddance #dj #edm #electronicmusic #clubbing #festival"
 }
