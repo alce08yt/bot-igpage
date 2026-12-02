@@ -1,8 +1,10 @@
-"""HRTZ CULTURE bot: hard house / trance news and curiosities as a carousel (headline, photo + story, quote, share/follow page), with source credit.
+"""HRTZ CULTURE bot: hard house / trance news as an editorial carousel: headline, summary, verified quote (only if real), context detail (only if useful), source + question.
+Every page has a photo from the news or a sober graphic. A small JSON "dossier" (slide texts, images, sources, quote link) is saved next to the images.
 Run: python bot.py   (publishes only if config.json has "pubblica": true)
 All text on the images and in the caption is in English.
 """
-import json, os, re, io, time, base64, hashlib, html, datetime as dt
+import json, os, re, io, time, base64, hashlib, html, random, datetime as dt
+from urllib.parse import urlparse
 import xml.etree.ElementTree as ET
 from email.utils import parsedate_to_datetime
 import requests
@@ -229,10 +231,10 @@ def article_images(page, base):
     return out
 
 
-def download_photos(urls, want=3):
-    """Download up to `want` different photos, each at least 600 px wide."""
-    got, hashes = [], []
-    for u in urls[:14]:
+def download_photos(urls, want=4):
+    """Download up to `want` different photos (at least 600 px wide). Returns (photos, their addresses)."""
+    got, hashes, used = [], [], []
+    for u in urls[:16]:
         im = download_photo(u)
         if im is None:
             continue
@@ -241,15 +243,16 @@ def download_photos(urls, want=3):
             continue
         hashes.append(h)
         got.append(im)
+        used.append(u)
         if len(got) >= want:
             break
-    return got
+    return got, used
 
 
 def find_quotes(paras):
     """Quotes written inside the article (between quote marks), with who said it when the text tells."""
     out = []
-    name = r"([A-Z][\w\.\-']+(?: (?:(?:van|von|de|der|di|da|le|la|del) )?[A-Z][\w\.\-']+){0,3})"
+    name = r"([A-Z][\w\-']+(?: (?:(?:van|von|de|der|di|da|le|la|del) )?[A-Z][\w\-']+){0,3})"
     verb = r"(?:said|says|added|explained|explains|told [^,.]{1,30}|revealed|reveals|continued|admitted|noted|commented)"
     for p in paras:
         for m in re.finditer(r"[“\"]([^”\"]{45,230})[”\"]", p):
@@ -287,13 +290,13 @@ def fetch_page(url):
 def enrich(item):
     """Adds item['imgs'] (list of PIL photos, best first), item['img'] (the first one or None), item['paras'], item['quotes']
     and a longer summary taken from the article page (with credit)."""
-    item["img"], item["imgs"], item["paras"], item["quotes"] = None, [], [], []
+    item["img"], item["imgs"], item["img_urls"], item["paras"], item["quotes"] = None, [], [], [], []
     url = real_url(item.get("link", ""))
     page = fetch_page(url) if url else ""
     if page:
         item["link_vero"] = url
     cand = (article_images(page, url) if page else []) + ([requests.compat.urljoin(url or "", item["foto"])] if item.get("foto") else [])
-    item["imgs"] = download_photos(cand)
+    item["imgs"], item["img_urls"] = download_photos(cand)
     item["img"] = item["imgs"][0] if item["imgs"] else None
     if page:
         desc = clean(meta(page, "og:description", "description"))
@@ -332,17 +335,21 @@ def journalist_ai(item):
     if not key or len(text) < 200:
         return None
     prompt = (
-        "You are the news editor of HRTZ CULTURE, a stylish Instagram magazine about hard house and trance. "
-        "Rewrite the story below as a punchy, professional magazine carousel. "
-        "Use ONLY facts present in the source text: never invent names, dates, places or numbers. "
-        "Plain, confident English, no emojis, no hashtags. The headline must grab attention (a strong hook) but stay truthful, never false clickbait. "
+        "You are the editor and art director of HRTZ CULTURE, a contemporary Instagram news magazine about hard house and trance. "
+        "Write one news carousel in a modern editorial style: sharp headline, quick clear summary, quote in evidence. "
+        "Write it in your own words: never copy sentences from the source, except real quotes. "
+        "Use ONLY facts present in the source text: never invent names, dates, places, track titles, numbers, quotes or attributions. "
+        "Plain, confident English, fluent and easy to read, NOT like a press release. No emojis, no hashtags. "
+        "The headline must hook the reader but stay truthful, never false clickbait. "
         "Return JSON only with keys: "
-        '"headline" (max 75 chars, active voice, strong hook, no site name, no brackets), '
-        '"standfirst" (one sentence, max 130 chars, adds what the headline does not), '
-        '"points" (4 or 5 short sentences, each max 130 chars, the most interesting facts in order, each a different fact), '
-        '"quotes" (0 to 2 objects {"text","who"}: "text" must be copied WORD FOR WORD from the source text, 45 to 220 chars; "who" the speaker if the text says it, else ""), '
+        '"headline" (max 75 chars, active voice, no site name, no brackets), '
+        '"standfirst" (one sentence, max 130 chars, adds context to the headline; empty string if it adds nothing), '
+        '"points" (2 to 4 short sentences, each max 130 chars: what happened, who is involved, why it matters for the scene), '
+        '"quotes" (0 to 2 objects {"text","who"}: "text" copied WORD FOR WORD from the source text, 45 to 220 chars; "who" = the person who said it, named in the text. If there is no real quote with a named speaker, return an empty list), '
+        '"detail" (ONE useful extra detail, a checked curiosity or a short explanation of how the news ties to the scene, max 160 chars, taken from the source text. Empty string if the summary already says everything or the source has nothing more), '
+        '"question" (one simple question for the audience, max 90 chars, no emoji), '
         '"caption" (2 to 3 sentences for the Instagram caption, max 400 chars). '
-        "If the text is not about hard house, trance or the dance scene, return {\"skip\": true}.\n\n"
+        "If the text is not about hard house, trance or the dance scene, or it is too thin to verify, return {\"skip\": true}.\n\n"
         "TITLE: " + item["titolo"] + "\nSOURCE: " + item.get("fonte", "") + "\nTEXT: " + text[:6000])
     model = CFG.get("modello_gemini", "gemini-2.5-flash")
     try:
@@ -361,41 +368,55 @@ def journalist_ai(item):
 
 
 def journalist(item):
-    """Fills item['h'] (headline), item['sub'] (standfirst), item['pts'] (points), item['quotes'], item['cap'].
-    With GEMINI_API_KEY: Gemini rewrites. Without: the simple editor cleans title and picks the best sentences."""
+    """Fills item['h'] (headline), item['sub'], item['pts'] (summary), item['quotes'] (verified, with speaker),
+    item['detail'], item['question'], item['cap']. Everything is checked against the article text."""
     ai = journalist_ai(item)
     if ai and ai.get("skip"):
         item["scarta"] = True
         return item
+    src = norm_txt(item.get("testo") or item.get("riassunto"))
+    if ai:
+        pts = [p.strip() for p in ai["points"] if p.strip() and grounded(p, src)][:4]
+        if len(pts) < 2:
+            print("Gemini text not verifiable against the article: using the simple editor")
+            ai = None
     if ai:
         item["h"] = clean_title(ai["headline"])
-        item["sub"] = (ai.get("standfirst") or "").strip()
-        item["pts"] = [p.strip() for p in ai["points"] if p.strip()][:5]
-        src = norm_txt(item.get("testo") or item.get("riassunto"))
+        item["sub"] = (ai.get("standfirst") or "").strip() if grounded(ai.get("standfirst") or "", src) else ""
+        item["pts"] = pts
         good = []
-        for q in (ai.get("quotes") or []):   # a quote is kept only if it really appears in the article
+        for q in (ai.get("quotes") or []):   # a quote is kept only if it appears word for word in the article AND has a named speaker
             t = (q.get("text") or "").strip().strip("“”\"")
-            if 30 <= len(t) <= 240 and norm_txt(t) in src:
-                good.append(dict(text=t, who=(q.get("who") or "").strip()))
-        if good:
-            item["quotes"] = good[:2]
+            if 30 <= len(t) <= 240 and norm_txt(t) in src and (q.get("who") or "").strip():
+                good.append(dict(text=t, who=q["who"].strip()))
+        item["quotes"] = good[:2]
+        det = (ai.get("detail") or "").strip()
+        item["detail"] = det if det and grounded(det, src) and det.lower()[:30] not in " ".join(pts).lower() else ""
+        qn = (ai.get("question") or "").strip()
+        item["question"] = qn if 8 <= len(qn) <= 110 and qn.endswith("?") else ""
         item["cap"] = (ai.get("caption") or "").strip()
         item["ai"] = True
-        return item
-    item["h"] = clean_title(item["titolo"])
-    item["sub"] = ""
-    src = item.get("testo") or item["riassunto"]
-    pts = []
-    for s_ in sentences(src, n=14, max_chars=6000):
-        if len(s_) > 170 or s_.lower()[:40] == item["titolo"].lower()[:40] or "“" in s_ or '"' in s_:
-            continue
-        if re.search(r"(subscribe|newsletter|sign up|follow us|read more|all rights|advert)", s_, re.I):
-            continue
-        pts.append(s_)
-        if len(pts) == 4:
-            break
-    item["pts"] = pts if len(pts) >= 2 else []
-    item["cap"] = ""
+    else:
+        item["h"] = clean_title(item["titolo"])
+        item["sub"] = ""
+        text = item.get("testo") or item["riassunto"]
+        pts = []
+        for s_ in sentences(text, n=16, max_chars=6000):
+            if len(s_) > 170 or s_.lower()[:40] == item["titolo"].lower()[:40] or "“" in s_ or '"' in s_:
+                continue
+            if re.search(r"(subscribe|newsletter|sign up|follow us|read more|all rights|advert)", s_, re.I):
+                continue
+            pts.append(s_)
+            if len(pts) == 5:
+                break
+        pts = pts if len(pts) >= 2 else []
+        item["pts"] = pts[:3] if len(pts) >= 5 else pts[:4]
+        item["detail"] = pts[3] if len(pts) >= 5 else ""   # the context page exists only if there is something extra to say
+        item["question"] = ""
+        item["cap"] = ""
+    item["quotes"] = [q for q in item.get("quotes", []) if q.get("who")]   # never a quote without who said it
+    if not item["question"]:
+        item["question"] = QUESTIONS.get(kind_of(item), QUESTIONS["News"])
     return item
 
 
@@ -602,98 +623,186 @@ def slide_cover(item, issue, tot):
     return img
 
 
-def slide_story(item, issue, n, tot):
-    """Page 2: a photo from the article and the main points."""
+def grounded(text, src_norm):
+    """True if the sentence can be checked against the article: every number and most words must appear in the source."""
+    toks = norm_txt(text).split()
+    src_words = set(src_norm.split())
+    if any(t.isdigit() and t not in src_words for t in toks):
+        return False
+    words = [w for w in toks if len(w) > 4]
+    return not words or sum(w in src_words for w in words) / len(words) >= 0.6
+
+
+QUESTIONS = {"New music": "Have you heard it yet? Tell us your favourite moment.",
+             "Event": "Are you going? Tag who you are going with.",
+             "Label news": "Good move? Tell us what you think.",
+             "Interview": "What would you ask them? Drop it below.",
+             "Story": "Did you know this? Tell us your favourite classic.",
+             "News": "What do you make of this? Tell us below."}
+
+
+def pick(item, i):
+    """Photo number i of the news (cycles if there are fewer). Returns (photo, address) or (None, "")."""
+    imgs, urls = item.get("imgs") or [], item.get("img_urls") or []
+    if not imgs:
+        return None, ""
+    k = i % len(imgs)
+    return imgs[k], (urls[k] if k < len(urls) else "")
+
+
+def motif(img, d, item, x, y, w, h):
+    """Sober graphic used when there is no real photo: audio bars + the artist (or the kind of news). No fake pictures."""
+    d.rectangle([x, y, x + w, y + h], fill=(18, 13, 30), outline=PURPLE, width=2)
+    rnd = random.Random(int(hashlib.sha1(item["id"].encode()).hexdigest()[:8], 16))
+    n = 44
+    bw = (w - 44) / n
+    for i in range(n):
+        bh = int((0.2 + 0.6 * rnd.random()) * max(h - 80, 20))
+        bx = x + 22 + i * bw
+        d.rectangle([bx, y + h - 20 - bh, bx + bw * 0.62, y + h - 20], fill=(62, 40, 112))
+    label = (artists_in(item) or [kind_of(item)])[0].upper()
+    size = 60
+    while size > 24 and font(size, True).getlength(label) > w - 44:
+        size -= 2
+    d.text((x + 22, y + 16), label, font=font(size, True), fill=PURPLE)
+
+
+def visual(img, d, item, idx, x, y, w, h):
+    """The picture area of a page: a photo from the news, or the sober graphic. Returns info for the dossier."""
+    im, url = pick(item, idx)
+    if im is not None:
+        img.paste(fit_photo(im, w, h), (x, y))
+        d.rectangle([x, y, x + w, y + h], outline=PURPLE, width=2)
+        credit(img, d, x + 2, y + h - 2, "Photo: " + (item.get("fonte") or "source"))
+        return dict(type="photo", photo_url=url, credit="Photo: courtesy of " + (item.get("fonte") or "the source"), article=item.get("link_vero") or item.get("link", ""))
+    motif(img, d, item, x, y, w, h)
+    return dict(type="graphic", note="no authentic photo found: sober audio-bars graphic with the artist or the kind of news")
+
+
+def label_of(item):
+    return "NEWS" if not item.get("fatto") else "STORY"
+
+
+def slide_detail(item, issue, n, tot, idx):
+    """One useful extra detail: context or a checked curiosity (only made when there is one)."""
     img = background()
     d = ImageDraw.Draw(img)
-    imgs = item.get("imgs") or []
-    photo = imgs[1] if len(imgs) > 1 else (imgs[0] if imgs else None)
-    sents = list((item.get("pts") or sentences(item["riassunto"]) or [item["riassunto"][:400]]))[:5]
+    info = visual(img, d, item, idx, X0, 215, W0, 280)
+    y = 540
+    tag(d, X0, y, "DID YOU KNOW" if item.get("fatto") else "CONTEXT")
+    y += 70
+    draw_text(d, item["detail"], X0, y, W0, 50, 30, 8, WHITE, True, 1.25)
+    chrome(img, label_of(item), issue, n, tot)
+    return img, dict(kind="context", text=item["detail"], image=info, layout="picture on top, tag, one detail in bold")
+
+
+def slide_final(item, issue, n, tot, idx):
+    """Last page: main source in short form + one simple question for the audience."""
+    img = background()
+    d = ImageDraw.Draw(img)
+    info = visual(img, d, item, idx, X0, 215, W0, 170)
+    y = 410
+    d.text((X0, y), "SOURCE", font=font(26, True), fill=PURPLE)
+    y += 42
+    outlet = item.get("fonte") or "HRTZ CULTURE archive"
+    size = 56
+    while size > 30 and font(size, True).getlength(outlet) > W0:
+        size -= 2
+    d.text((X0, y), outlet, font=font(size, True), fill=WHITE)
+    y += int(size * 1.25)
+    link = item.get("link_vero") or item.get("link", "")
+    dom = urlparse(link).netloc.replace("www.", "") if link.startswith("http") and "news.google.com" not in link else ""
+    if dom:
+        d.text((X0, y), dom, font=font(26), fill=GREY)
+        y += 40
+    y += 20
+    d.line([X0, y, X0 + W0, y], fill=(60, 45, 95), width=1)
+    y += 24
+    tag(d, X0, y, "YOUR TAKE")
+    y += 62
+    draw_text(d, item["question"], X0, y, W0, 46, 30, 4, WHITE, True, 1.22)
+    chrome(img, label_of(item), issue, n, tot)
+    return img, dict(kind="source_and_question", text=dict(source=outlet, link=link, question=item["question"]),
+                     image=info, layout="picture strip on top, source, tag YOUR TAKE and the question")
+
+
+def slide_story(item, issue, n, tot, idx):
+    """Summary page: a picture and the main points, in short clear sentences."""
+    img = background()
+    d = ImageDraw.Draw(img)
+    sents = list(item.get("pts") or sentences(item["riassunto"]) or [item["riassunto"][:400]])[:4]
     top, bottom = 200, 880
     size = 34
-    while True:
-        h = sum(len(wrap_px(s, font(size), W0 - 50)) * int(size * 1.3) + 22 for s in sents)
-        room = bottom - top - 40 - 58 - h   # what is left for the photo
-        if not photo or room >= 190 or size <= 26:
-            break
+
+    def room_for(sz, ss):
+        return bottom - top - 40 - 58 - sum(len(wrap_px(s, font(sz), W0 - 50)) * int(sz * 1.3) + 22 for s in ss)
+    while room_for(size, sents) < 190 and size > 26:
         size -= 2
-    while photo and room < 150 and len(sents) > 2:
+    while room_for(size, sents) < 150 and len(sents) > 2:
         sents = sents[:-1]
-        h = sum(len(wrap_px(s, font(size), W0 - 50)) * int(size * 1.3) + 22 for s in sents)
-        room = bottom - top - 40 - 58 - h
-    y = top
-    if photo and room >= 150:
-        ph_h = min(room, 340)
-        ph = fit_photo(photo, W0, ph_h)
-        img.paste(ph, (X0, y))
-        d.rectangle([X0, y, X0 + W0, y + ph_h], outline=PURPLE, width=2)
-        credit(img, d, X0 + 2, y + ph_h - 2, "Photo: " + (item.get("fonte") or "source"))
-        y += ph_h + 40
+    ph_h = max(130, min(room_for(size, sents), 340))
+    info = visual(img, d, item, idx, X0, top, W0, ph_h)
+    y = top + ph_h + 40
     d.text((X0, y), "THE STORY", font=font(28, True), fill=PURPLE)
     y += 58
     for s in sents:
         d.rectangle([X0, y + int(size * 0.35), X0 + 14, y + int(size * 0.35) + 14], fill=PURPLE)
         y = draw_text(d, s, X0 + 40, y, W0 - 50, size, size, 6) + 22
-    chrome(img, "NEWS" if not item.get("fatto") else "STORY", issue, n, tot)
-    return img
+    chrome(img, label_of(item), issue, n, tot)
+    return img, dict(kind="summary", text=sents, image=info,
+                     layout="picture on top, tag THE STORY, then the points with purple squares")
 
 
-def slide_quote(item, issue, n, tot):
-    """A quote from the article (only if the article has one), with a second photo when there is one."""
+def slide_quote(item, issue, n, tot, idx):
+    """A real quote, word for word, with who said it and where it comes from."""
     img = background()
     d = ImageDraw.Draw(img)
     q = item["quotes"][0]
-    imgs = item.get("imgs") or []
     y = 215
-    if len(imgs) > 2:
-        ph = fit_photo(imgs[2], W0, 230)
-        img.paste(ph, (X0, y))
-        d.rectangle([X0, y, X0 + W0, y + 230], outline=PURPLE, width=2)
-        credit(img, d, X0 + 2, y + 228, "Photo: " + (item.get("fonte") or "source"))
-        y += 270
+    info = visual(img, d, item, idx, X0, y, W0, 230)
+    y += 270
     d.text((X0, y - 20), "“", font=font(150, True), fill=PURPLE)
     y += 100
     text = q["text"]
-    size = 48
-    while size > 28 and len(wrap_px(text, font(size, True), W0)) * int(size * 1.25) > 880 - y - 90:
+    size = 46
+    while size > 28 and len(wrap_px(text, font(size, True), W0)) * int(size * 1.25) > 800 - y:
         size -= 2
     y = draw_text(d, text, X0, y, W0, size, size, 12, WHITE, True, 1.25) + 24
-    who = ("— " + q["who"]) if q.get("who") else "— " + (item.get("fonte") or "")
-    d.text((X0, min(y, 880)), who, font=font(28, True), fill=PURPLE)
-    chrome(img, "NEWS" if not item.get("fatto") else "STORY", issue, n, tot)
-    return img
-
-
-def slide_cta(item, issue, n, tot):
-    """Last page: ask to share, comment and follow."""
-    img = background()
-    d = ImageDraw.Draw(img)
-    d.text((X0, 215), "ENJOYED THIS?", font=font(28, True), fill=PURPLE)
-    handle = "@" + CFG["nome_pagina"].replace(" ", ".").lower()
-    rows = [("SHARE", "Send it to the friend who lives for hard house."),
-            ("COMMENT", "Tell us what you think, we read everything."),
-            ("FOLLOW", handle + " for new hard house & trance news.")]
-    y = 285
-    for big, small in rows:
-        d.line([X0, y, X0 + W0, y], fill=(60, 45, 95), width=1)
-        d.rectangle([X0, y + 44, X0 + 22, y + 66], fill=PURPLE)
-        d.text((X0 + 48, y + 22), big, font=font(66, True), fill=WHITE)
-        d.text((X0 + 48, y + 108), small, font=font(26), fill=GREY)
-        y += 200
-    chrome(img, "NEWS" if not item.get("fatto") else "STORY", issue, n, tot)
-    return img
+    d.text((X0, min(y, 820)), "— " + q["who"], font=font(28, True), fill=PURPLE)
+    d.text((X0, min(y, 820) + 42), "Source: " + (item.get("fonte") or ""), font=font(22), fill=GREY)
+    chrome(img, label_of(item), issue, n, tot)
+    return img, dict(kind="quote", text=q["text"], speaker=q["who"], quote_source=item.get("link_vero") or item.get("link", ""),
+                     image=info, layout="picture on top, big quote mark, quote in bold, speaker and source under it")
 
 
 def make_slides(item, issue):
-    """Carousel: 1 cover (headline), 2 story (photo + points), 3 quote (only if the article has one), last: share/comment/follow."""
+    """Carousel: 1 headline, 2 summary, 3 quote (only if real and with a named speaker), 4 context (only if useful), last: source + question.
+    Returns (images, plan). The plan is saved as the dossier of the post."""
     ha = has_summary(item)
-    kinds = ["cover"] + (["story"] if ha else []) + (["quote"] if ha and item.get("quotes") else []) + ["cta"]
+    kinds = (["cover"] + (["story"] if ha else []) + (["quote"] if ha and item.get("quotes") else [])
+             + (["detail"] if ha and item.get("detail") else []) + ["final"])
     tot = len(kinds)
-    out = []
+    out, plan = [], []
     for i, k in enumerate(kinds, 1):
-        out.append(slide_cover(item, issue, tot) if k == "cover" else slide_story(item, issue, i, tot) if k == "story"
-                   else slide_quote(item, issue, i, tot) if k == "quote" else slide_cta(item, issue, i, tot))
-    return out
+        if k == "cover":
+            im, url = pick(item, 0)
+            sl = slide_cover(item, issue, tot)
+            meta = dict(kind="headline", text=dict(headline=item.get("h") or item["titolo"], subtitle=item.get("sub", "")),
+                        image=(dict(type="photo", photo_url=url, credit="Photo: courtesy of " + (item.get("fonte") or "the source"))
+                               if im is not None else dict(type="template logo", note="no authentic photo found: logo and big headline")),
+                        layout="headline big at the bottom, tag NEWS above it, photo darkened behind if there is one")
+        elif k == "story":
+            sl, meta = slide_story(item, issue, i, tot, 1)
+        elif k == "quote":
+            sl, meta = slide_quote(item, issue, i, tot, 2)
+        elif k == "detail":
+            sl, meta = slide_detail(item, issue, i, tot, 3)
+        else:
+            sl, meta = slide_final(item, issue, i, tot, 0)
+        out.append(sl)
+        meta["slide"] = i
+        plan.append(meta)
+    return out, plan
 
 
 def caption(item):
@@ -769,7 +878,7 @@ def pick_curiosity(history):
         fid = "f" + hashlib.sha1(f["testo"].encode()).hexdigest()[:11]
         if fid not in seen:
             return dict(id=fid, titolo=f["testo"], riassunto="", link=f.get("fonte", ""),
-                        fonte=f.get("fonte", ""), fatto=True, data=None, foto="")
+                        fonte=f.get("fonte", ""), fatto=True, propria=True, data=None, foto="")
     return None
 
 
@@ -781,22 +890,32 @@ def post(item, history):
         history.append(dict(id=item["id"], titolo=item["titolo"], data=dt.date.today().isoformat(), pubblicato=False, scartata=True))
         json.dump(history, open(HIST_PATH, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
         return False
+    if not has_summary(item) and not item.get("propria"):
+        print("Editor skipped (not enough verifiable text in the article):", item["titolo"][:80])
+        history.append(dict(id=item["id"], titolo=item["titolo"], data=dt.date.today().isoformat(), pubblicato=False, scartata=True))
+        json.dump(history, open(HIST_PATH, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+        return False
     print("Editor:", "Gemini" if item.get("ai") else "simple (no GEMINI_API_KEY)", "| headline:", item.get("h"))
     print("Photo:", "found %dx%d" % item["img"].size if item["img"] else "none (text-only cover)",
           "| text length:", len(item["riassunto"]))
     issue = "%03d" % (len(history) + 1)
-    slides = make_slides(item, issue)
+    slides, plan = make_slides(item, issue)
     names = []
     os.makedirs(OUT_DIR, exist_ok=True)
     for i, im in enumerate(slides, 1):
         n = f"{item['id']}_{i}.jpg"
         im.save(os.path.join(OUT_DIR, n), "JPEG", quality=92); names.append(n)
     text = caption(item)
+    dossier = dict(id=item["id"], issue=issue, date=dt.date.today().isoformat(), source=item.get("fonte"),
+                   article=item.get("link_vero") or item.get("link", ""), published_date=str(item.get("data") or ""),
+                   slides=plan, caption=text)
+    json.dump(dossier, open(os.path.join(OUT_DIR, item["id"] + ".json"), "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+    print("Dossier saved:", item["id"] + ".json", "| slides:", " / ".join(p["kind"] for p in plan))
     print("--- POST (%d slides) ---\n%s\n------------" % (len(names), text))
     entry = dict(id=item["id"], titolo=item["titolo"], data=dt.date.today().isoformat(), pubblicato=False)
     if CFG["pubblica"]:
         repo, branch = os.environ["GITHUB_REPOSITORY"], os.environ.get("GITHUB_REF_NAME", "main")
-        add = " ".join("docs/cards/" + n for n in names)
+        add = " ".join("docs/cards/" + n for n in names + [item["id"] + ".json"])
         os.system("git config user.email bot@users.noreply.github.com && git config user.name fanpage-bot && "
                   f"git add {add} && git commit -m 'card {item['id']}' && git push")
         time.sleep(10)  # wait until GitHub serves the files
@@ -815,7 +934,7 @@ def main():
     history = load(HIST_PATH, [])
     # 1) EVERY day: the news (the page is built on news)
     done = False
-    for news in pick_news(history)[:4]:   # if the editor skips one, try the next (max 4)
+    for news in pick_news(history)[:6]:   # if the editor skips one, try the next (max 6)
         if post(news, history):
             done = True
             break
