@@ -4,7 +4,7 @@ Run: python bot.py   (publishes only if config.json has "pubblica": true)
 All text on the images and in the caption is in English.
 """
 import json, os, re, io, time, base64, hashlib, html, random, datetime as dt
-from urllib.parse import urlparse, parse_qs, quote_plus
+from urllib.parse import urlparse
 import xml.etree.ElementTree as ET
 from email.utils import parsedate_to_datetime
 import requests
@@ -84,15 +84,7 @@ def read_feed(url):
         fonte = clean(it.findtext("source")) or canale   # Google News puts the outlet in <source>
         if it.findtext("source") and titolo.endswith(" - " + fonte):
             titolo = titolo[: -len(fonte) - 3]
-        link = (it.findtext("link") or "").strip()
-        if "bing.com/news/apiclick" in link:   # Bing News: the real article address is inside the link
-            real = parse_qs(urlparse(link).query).get("url")
-            if real:
-                link = real[0]
-            for el in it:
-                if el.tag.split("}")[-1].lower() == "source" and (el.text or "").strip():
-                    fonte = clean(el.text)
-        items.append(dict(titolo=titolo, link=link,
+        items.append(dict(titolo=titolo, link=(it.findtext("link") or "").strip(),
                           riassunto=clean(it.findtext("description")), data=d, fonte=fonte, foto=feed_image(it)))
     return items
 
@@ -105,8 +97,8 @@ def collect(feeds, keywords, max_days, history, extra_words=None):
     cands = []
     ok_feeds = 0
     for url in feeds:
-        if "news.google.com" in url or "bing.com" in url:
-            time.sleep(3 if "google" in url else 1)   # be gentle: Google News throttles quick repeated requests
+        if "news.google.com" in url:
+            time.sleep(3)   # be gentle: Google News throttles quick repeated requests
         try:
             cands += read_feed(url)
             ok_feeds += 1
@@ -142,15 +134,7 @@ def collect(feeds, keywords, max_days, history, extra_words=None):
             cnt["old"] += 1
             continue
         out.append(c)
-    uniq, seen_t = [], set()
-    for c in out:   # the same story often comes from several feeds: keep one
-        k = norm_txt(c["titolo"])[:70]
-        if k not in seen_t:
-            seen_t.add(k)
-            uniq.append(c)
-    out = uniq
-    # direct links (the article opens easily) before Google News links (hidden, often cannot be opened)
-    out.sort(key=lambda c: ("news.google.com" in c["link"], -c["hit"], -(c["data"].timestamp() if c["data"] else 0)))
+    out.sort(key=lambda c: (-c["hit"], -(c["data"].timestamp() if c["data"] else 0)))
     print("Feeds read: %d of %d | articles: %d | usable: %d | dropped: already used %d, no keyword %d, wrong genre %d, too old %d"
           % (ok_feeds, len(feeds), len(cands), len(out), cnt["used"], cnt["nokw"], cnt["genre"], cnt["old"]))
     return out
@@ -166,7 +150,6 @@ def real_url(link):
         r = gnewsdecoder(link, interval=1)
         if r.get("status") and r.get("decoded_url"):
             return r["decoded_url"]
-        print("Google News link not decoded:", str(r.get("message", r))[:80])
     except Exception as e:
         print("Google News link not opened:", e)
     return ""
@@ -313,7 +296,6 @@ def enrich(item):
     if page:
         item["link_vero"] = url
     cand = (article_images(page, url) if page else []) + ([requests.compat.urljoin(url or "", item["foto"])] if item.get("foto") else [])
-    print("Article:", "opened (%d chars)" % len(page) if page else ("NOT opened" + (" (Google News link not decoded)" if not url else "")), "|", item["titolo"][:60])
     item["imgs"], item["img_urls"] = download_photos(cand)
     item["img"] = item["imgs"][0] if item["imgs"] else None
     if page:
@@ -879,9 +861,6 @@ def pick_news(history):
     feeds = list(CFG["feeds"])
     for a in CFG.get("artisti_emergenti", []):   # one search per emerging artist you follow
         feeds.append("https://news.google.com/rss/search?q=%22" + a.replace(" ", "+") + "%22+when%3A14d&hl=en-US&gl=US&ceid=US:en")
-    # Bing News searches: their links hold the real article address, so the article can be opened (Google News links often cannot)
-    for q in ["hard house", "hard dance", "trance music", "trance DJ", "psytrance", "uplifting trance", "hard trance"] + list(CFG.get("artisti_emergenti", [])):
-        feeds.append("https://www.bing.com/news/search?q=" + quote_plus(q) + "&format=rss&setlang=en-US")
     kws = list(CFG["parole_chiave"]) + list(CFG.get("artisti_emergenti", []))
     return collect(feeds, kws, CFG["max_eta_giorni"], history)
 
@@ -913,8 +892,6 @@ def post(item, history):
         return False
     if not has_summary(item) and not item.get("propria"):
         print("Editor skipped (not enough verifiable text in the article):", item["titolo"][:80])
-        if not item.get("paras"):   # the page could not be opened: maybe next time, do not remember it
-            return False
         history.append(dict(id=item["id"], titolo=item["titolo"], data=dt.date.today().isoformat(), pubblicato=False, scartata=True))
         json.dump(history, open(HIST_PATH, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
         return False
@@ -957,7 +934,7 @@ def main():
     history = load(HIST_PATH, [])
     # 1) EVERY day: the news (the page is built on news)
     done = False
-    for news in pick_news(history)[:10]:   # if the editor skips one, try the next (max 10)
+    for news in pick_news(history)[:6]:   # if the editor skips one, try the next (max 6)
         if post(news, history):
             done = True
             break
