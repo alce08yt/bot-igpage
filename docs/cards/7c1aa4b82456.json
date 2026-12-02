@@ -1,0 +1,83 @@
+{
+ "id": "7c1aa4b82456",
+ "issue": "004",
+ "date": "2026-12-02",
+ "source": "Beat Magazine",
+ "article": "https://beat.com.au/psytrance-tinsel-and-a-tradies-knock-off-the-prince-sees-out-2026/",
+ "published_date": "2026-12-01 23:15:23+00:00",
+ "slides": [
+  {
+   "kind": "headline",
+   "text": {
+    "headline": "Psytrance, tinsel and a tradies’ knock-off: the Prince sees out 2026",
+    "subtitle": ""
+   },
+   "image": {
+    "type": "photo",
+    "photo_url": "https://beat.com.au/wp-content/uploads/2026/12/es-1.jpg",
+    "credit": "Photo: courtesy of Beat Magazine, Deezer"
+   },
+   "layout": "headline big at the bottom, tag NEWS above it, photo darkened behind if there is one",
+   "slide": 1
+  },
+  {
+   "kind": "summary",
+   "text": [
+    "Just Because sold out its first night in 2023 and took three years to return.",
+    "Swedish producer Atmos headlines the second edition, bringing a new album and three decades of progressive psytrance to the Bandroom.",
+    "General admission is $70.90."
+   ],
+   "image": {
+    "type": "photo",
+    "photo_url": "https://cdn-images.dzcdn.net/images/artist/85eec086152fb01d873ccdb0810e2660/1000x1000-000000-80-0-0.jpg",
+    "credit": "Photo: courtesy of Beat Magazine, Deezer",
+    "article": "https://beat.com.au/psytrance-tinsel-and-a-tradies-knock-off-the-prince-sees-out-2026/",
+    "zoom": 1.0
+   },
+   "layout": "photo background, text panel at the bottom: tag THE STORY, then the points with purple squares",
+   "slide": 2
+  },
+  {
+   "kind": "source_and_question",
+   "text": {
+    "source": "Beat Magazine",
+    "link": "https://beat.com.au/psytrance-tinsel-and-a-tradies-knock-off-the-prince-sees-out-2026/",
+    "question": "Are you going? Tag who you are going with."
+   },
+   "image": {
+    "type": "none",
+    "note": "full-screen question page, no photo"
+   },
+   "layout": "no photo: question centred, big faint '?' and a comment cue as fillers, source small at the bottom",
+   "slide": 3
+  }
+ ],
+ "layout": {
+  "cover": {
+   "note": "whole page headline, photo 0 darkened behind it"
+  },
+  "story": {
+   "variant": "photo background + text panel",
+   "font": 44,
+   "panel_h": 579,
+   "points": 3,
+   "sents": [
+    "Just Because sold out its first night in 2023 and took three years to return.",
+    "Swedish producer Atmos headlines the second edition, bringing a new album and three decades of progressive psytrance to the Bandroom.",
+    "General admission is $70.90."
+   ],
+   "empty_px": 0,
+   "empty_pct": 0.0,
+   "photo_index": 1,
+   "photo_ratio": 1.0,
+   "focus_y": 0.3,
+   "focus_x": 0.5,
+   "zoom": 1.0,
+   "focus_how": "rule: normal"
+  },
+  "final": {
+   "note": "no photo: full-screen question in the centre, big faint '?' and a comment cue as fillers"
+  }
+ },
+ "caption": "Psytrance, tinsel and a tradies’ knock-off: the Prince sees out 2026\n\nJust Because sold out its first night in 2023 and took three years to return. Swedish producer Atmos headlines the second edition, bringing a new album and three decades of progressive psytrance to the Bandroom. General admission is $70.90.\n\nFollow @hrtz.culture for daily hard house & trance news.\n\nSource: Beat Magazine - https://beat.com.au/psytrance-tinsel-and-a-tradies-knock-off-the-prince-sees-out-2026/\nPhotos: courtesy of Beat Magazine, Deezer\n\n#hardhouse #trance #psytrance #harddance #dj #edm #electronicmusic #clubbing #festival"
+}
