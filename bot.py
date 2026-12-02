@@ -84,6 +84,63 @@ def clean(t):
     return re.sub(r"\s+", " ", t).strip()
 
 
+GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta"
+_GEM = {"model": None}
+
+
+def gemini_models(key):
+    """Flash models this key can really use, newest first (Google retires old ones: gemini-2.5-flash gives 404 now)."""
+    r = requests.get(GEMINI_URL + "/models", params={"key": key, "pageSize": 200}, timeout=30)
+    r.raise_for_status()
+    found = []
+    for m in r.json().get("models", []):
+        n = m.get("name", "").replace("models/", "")
+        mm = re.fullmatch(r"gemini-(\d+(?:\.\d+)?)-flash", n)   # plain flash only: no lite / preview / image / tts / live
+        if mm and "generateContent" in m.get("supportedGenerationMethods", []):
+            found.append((float(mm.group(1)), n))
+    return [n for _, n in sorted(found, reverse=True)]
+
+
+def gemini_post(params=None, timeout=60, json=None):
+    """One place for every Gemini call: finds a working model (config model first, then the newest flash the key can use,
+    then the 'gemini-flash-latest' alias) and retries without 'temperature' if the new model refuses it."""
+    key = (params or {}).get("key", "")
+    tried = []
+    order = [CFG.get("modello_gemini")] if not _GEM["model"] else [_GEM["model"]]
+    last = None
+    for attempt in range(4):
+        cand = [m for m in order if m and m not in tried]
+        if not cand:
+            if "listed" not in tried:
+                tried.append("listed")
+                try:
+                    order += gemini_models(key) + ["gemini-flash-latest"]
+                except Exception as e:
+                    print("Gemini model list failed:", str(e)[:80])
+                    order += ["gemini-flash-latest"]
+                continue
+            break
+        model = cand[0]
+        tried.append(model)
+        r = requests.post("%s/models/%s:generateContent" % (GEMINI_URL, model), params=params, timeout=timeout, json=json)
+        if r.status_code == 400 and json and "temperature" in json.get("generationConfig", {}):
+            cfg = dict(json["generationConfig"])
+            cfg.pop("temperature", None)
+            r = requests.post("%s/models/%s:generateContent" % (GEMINI_URL, model), params=params, timeout=timeout,
+                              json=dict(json, generationConfig=cfg))
+        if r.status_code == 404:
+            print("Gemini model not available:", model)
+            last = r
+            continue
+        if r.status_code < 400 and _GEM["model"] != model:
+            _GEM["model"] = model
+            print("Gemini model in use:", model)
+        return r
+    if last is not None:
+        return last
+    raise RuntimeError("no Gemini model available")
+
+
 # ---------------------------------------------------------------- reading feeds
 def feed_image(it):
     """Photo address found inside an RSS item (media:content, thumbnail, enclosure, <img> in the text)."""
@@ -164,6 +221,9 @@ def collect(feeds, keywords, max_days, history, extra_words=None):
             continue
         if c["hit"] == 0:
             cnt["nokw"] += 1
+            continue
+        if off_scene(text, c.get("fonte", "")):
+            cnt["genre"] += 1
             continue
         if ex and not any(k in text for k in ex):
             cnt["nokw"] += 1
@@ -247,7 +307,7 @@ def gemini_quality(im):
                   "blurry, pixelated or heavily compressed; very dark or washed out with no clear subject; faces badly cropped. "
                   'Return JSON only: {"ok": true|false, "reason": "max 8 words"}')
         model = CFG.get("modello_gemini", "gemini-2.5-flash")
-        r = requests.post("https://generativelanguage.googleapis.com/v1beta/models/%s:generateContent" % model,
+        r = gemini_post(
                           params={"key": key}, timeout=30,
                           json={"contents": [{"parts": [{"text": prompt},
                                                         {"inline_data": {"mime_type": "image/jpeg", "data": base64.b64encode(buf.getvalue()).decode()}}]}],
@@ -296,7 +356,7 @@ BAD_IMG = re.compile(r"(getty|shutterstock|alamy|istock|depositphotos|dreamstime
 def ahash(im):
     """Tiny fingerprint of a photo, to skip the same photo found twice (different crops/sizes)."""
     g = im.convert("L").resize((8, 8), Image.LANCZOS)
-    px = list(g.getdata())
+    px = list(g.tobytes())
     avg = sum(px) / 64
     return sum((1 << i) for i, p in enumerate(px) if p > avg)
 
@@ -338,9 +398,9 @@ def article_images(page, base):
     return out
 
 
-def download_photos(urls, want=4):
+def download_photos(urls, want=4, known=None):
     """Download up to `want` different photos (at least 600 px wide). Returns (photos, their addresses)."""
-    got, hashes, used = [], [], []
+    got, hashes, used = [], [ahash(k) for k in (known or [])], []
     for u in urls[:16]:
         im = download_photo(u)
         if im is None:
@@ -438,6 +498,49 @@ def clean_title(t):
     return t[:1].upper() + t[1:] if t else t
 
 
+OFF_RX = re.compile(r"\b(hip[- ]?hop|rapper|rappers|rap|trap|r&b|k-?pop|drill|grime|country music)\b", re.I)
+OFF_SOURCE_RX = re.compile(r"hip[- ]?hop|rap\b|hot ?new|xxl|complex|pitchfork|country|k-?pop", re.I)
+DANCE_RX = re.compile(r"\b(hard ?house|hard ?dance|hardstyle|hardcore|gabber|psy-?trance|uplifting|techno|dj set|b2b|rave|edm|house music|electronic music|dance music|club night|dancefloor|awakenings|tomorrowland|dreamstate)\b", re.I)
+
+
+def off_scene(text, source=""):
+    """Rule check, no AI: True when the news is clearly another genre (hip-hop, rap, trap, k-pop...). The bare word 'trance' does NOT count
+    as proof of the scene: it can be a song title (a rap song called 'Trance')."""
+    off = len(OFF_RX.findall(text)) + (2 if OFF_SOURCE_RX.search(source or "") else 0)
+    dance = len(DANCE_RX.findall(text))
+    return off >= 2 and dance < 2
+
+
+def gemini_review(item):
+    """Second, independent check of the finished piece against the article: right genre? every claim supported?
+    Returns (ok, problem). Without key or on error: (True, '')."""
+    key = os.environ.get("GEMINI_API_KEY", "").strip()
+    if not key or not item.get("ai"):
+        return True, ""
+    try:
+        piece = {"headline": item.get("h"), "points": item.get("pts"), "detail": item.get("detail"),
+                 "quotes": item.get("quotes"), "caption": item.get("cap")}
+        prompt = ("You are the fact-checker of a hard house / trance news page. Compare the PIECE with the SOURCE TEXT. "
+                  "scene_ok = true only if the news is really about hard house, hard dance, hardstyle, trance, psytrance, techno or the electronic dance scene "
+                  "(artists, labels, festivals, clubs, releases in those genres). A rap, hip-hop, pop or rock release does NOT count, even if a word like 'trance' "
+                  "appears in a song title or lyrics. "
+                  "supported = true only if every claim in the PIECE is stated in the SOURCE TEXT and nothing contradicts it (names, dates, titles, numbers, genres). "
+                  'Return JSON only: {"scene_ok": true|false, "supported": true|false, "problem": "max 15 words, empty if none"}\n\n'
+                  "SOURCE TEXT: " + (item.get("testo") or item.get("riassunto") or "")[:6000] + "\n\nPIECE: " + json.dumps(piece, ensure_ascii=False))
+        model = CFG.get("modello_gemini", "gemini-2.5-flash")
+        r = gemini_post(
+                          params={"key": key}, timeout=60,
+                          json={"contents": [{"parts": [{"text": prompt}]}],
+                                "generationConfig": {"responseMimeType": "application/json", "temperature": 0}})
+        r.raise_for_status()
+        out = json.loads(r.json()["candidates"][0]["content"]["parts"][0]["text"])
+        ok = bool(out.get("scene_ok", True)) and bool(out.get("supported", True))
+        return ok, str(out.get("problem", ""))[:120]
+    except Exception as e:
+        print("Gemini review failed, skipped:", str(e)[:80])
+        return True, ""
+
+
 def journalist_ai(item):
     """Optional: Gemini rewrites the piece (needs the secret GEMINI_API_KEY). Returns dict or None."""
     key = os.environ.get("GEMINI_API_KEY", "").strip()
@@ -459,11 +562,11 @@ def journalist_ai(item):
         '"detail" (ONE useful extra detail, a checked curiosity or a short explanation of how the news ties to the scene, max 160 chars, taken from the source text. Empty string if the summary already says everything or the source has nothing more), '
         '"question" (one simple question for the audience, max 90 chars, no emoji), '
         '"caption" (2 to 3 sentences for the Instagram caption, max 400 chars). '
-        "If the text is not about hard house, trance or the dance scene, or it is too thin to verify, return {\"skip\": true}.\n\n"
+        "Return {\"skip\": true} if the news is not really about hard house, hard dance, hardstyle, trance, psytrance, techno or the electronic dance scene, or it is too thin to verify. A word like 'trance' in a song title does NOT make it a trance story: a rap, hip-hop, pop or rock release is not our scene. Never state the genre of a track unless the text says it.\n\n"
         "TITLE: " + item["titolo"] + "\nSOURCE: " + item.get("fonte", "") + "\nTEXT: " + text[:6000])
     model = CFG.get("modello_gemini", "gemini-2.5-flash")
     try:
-        r = requests.post("https://generativelanguage.googleapis.com/v1beta/models/%s:generateContent" % model,
+        r = gemini_post(
                           params={"key": key}, timeout=60,
                           json={"contents": [{"parts": [{"text": prompt}]}],
                                 "generationConfig": {"responseMimeType": "application/json", "temperature": 0.3}})
@@ -824,7 +927,7 @@ def gemini_focus(im):
                   "With several people, give the average position of their faces. If there are no faces, give the position of the main subject. "
                   'Return JSON only: {"focus_y": number}')
         model = CFG.get("modello_gemini", "gemini-2.5-flash")
-        r = requests.post("https://generativelanguage.googleapis.com/v1beta/models/%s:generateContent" % model,
+        r = gemini_post(
                           params={"key": key}, timeout=30,
                           json={"contents": [{"parts": [{"text": prompt},
                                                         {"inline_data": {"mime_type": "image/jpeg", "data": base64.b64encode(buf.getvalue()).decode()}}]}],
@@ -866,42 +969,39 @@ def plan_story(item):
     return dict(variant="photo background + text panel", font=size, panel_h=panel_h, points=len(sents), sents=sents,
                 empty_px=0, empty_pct=0.0)
 
-
-def slide_kinds(item):
-    """Which pages the carousel has: cover, story, quote (only if real), detail (only if useful), final."""
+def slide_kinds(item, trim=True):
+    """Which pages the carousel has: cover, story, quote (only if real), detail (only if useful), final (no photo).
+    Every photo page gets its own DIFFERENT photo: with few photos the last text pages are dropped, never repeated."""
     ha = has_summary(item)
-    return (["cover"] + (["story"] if ha else []) + (["quote"] if ha and item.get("quotes") else [])
-            + (["detail"] if ha and item.get("detail") else []) + ["final"])
+    text_pages = (["story"] if ha else []) + (["quote"] if ha and item.get("quotes") else []) + (["detail"] if ha and item.get("detail") else [])
+    if trim:
+        text_pages = text_pages[:max(0, len(item.get("imgs") or []) - 1)]
+    return ["cover"] + text_pages + ["final"]
 
 
 def layout_agent(item, plan_kinds):
     """Layout agent: runs after the journalist and before make_slides. Decides, page by page, which photo is the background
-    (never the same crop twice: a photo that comes back is zoomed in and moved sideways), and the size of the text.
-    The choices go in item['layout'] and in the dossier (.json)."""
-    slots = {"story": 1, "quote": 2, "detail": 3}
+    (page k gets photo k: never the same photo twice) and the size of the text. The choices go in item['layout'] and in the dossier (.json)."""
     imgs = item.get("imgs") or []
-    used = {0: 1} if imgs else {}     # the cover already uses photo 0
     focus = {}
+    counter = [0]
 
     def photo(kind):
-        if not imgs:
-            return dict(photo_index=None, note="no photo: sober graphic")
-        k = slots[kind] % len(imgs)
-        n = used.get(k, 0)
-        used[k] = n + 1
+        counter[0] += 1                      # cover = photo 0, the next photo pages = 1, 2, 3
+        k = counter[0]
+        if k >= len(imgs):
+            return dict(photo_index=None, note="no photo left")
         if k not in focus:
             focus[k] = gemini_focus(imgs[k])
         f, how = 0.3, "rule: normal"
         if focus[k] is not None:
             f, how = focus[k], "Gemini: faces at this height"
-        zoom = round(1.0 + 0.3 * n, 2)
-        fx = 0.5 if n == 0 else (0.28 if n % 2 else 0.72)
-        return dict(photo_index=k, photo_ratio=round(imgs[k].width / imgs[k].height, 2), focus_y=round(f, 2), focus_x=fx, zoom=zoom, focus_how=how)
+        return dict(photo_index=k, photo_ratio=round(imgs[k].width / imgs[k].height, 2), focus_y=round(f, 2), focus_x=0.5, zoom=1.0, focus_how=how)
 
     lay = {}
     for kind in plan_kinds:
         if kind == "cover":
-            lay["cover"] = dict(note="whole page headline, photo darkened behind it")
+            lay["cover"] = dict(note="whole page headline, photo 0 darkened behind it")
         elif kind == "story":
             lay["story"] = dict(plan_story(item), **photo("story"))
         elif kind == "final":
@@ -1246,7 +1346,7 @@ def subject_names(item):
                       "Use the exact names as written in the text, never invent. "
                       'Return JSON only: {"subjects": ["name", ...]}\n\n' + text)
             model = CFG.get("modello_gemini", "gemini-2.5-flash")
-            r = requests.post("https://generativelanguage.googleapis.com/v1beta/models/%s:generateContent" % model,
+            r = gemini_post(
                               params={"key": key}, timeout=30,
                               json={"contents": [{"parts": [{"text": prompt}]}],
                                     "generationConfig": {"responseMimeType": "application/json", "temperature": 0}})
@@ -1323,33 +1423,39 @@ def wikipedia_photo(name):
         print("Wikipedia search failed:", str(e)[:80])
     return []
 
-
-def find_subject_photos(item):
-    """The news page has no usable photo: look for authentic photos of the people / places named in the news.
+def find_subject_photos(item, need=4):
+    """Looks for authentic photos of the people / places named in the news, to reach `need` DIFFERENT photos in total
+    (the ones from the article stay, the new ones are added; the same picture is never used twice).
     Order: Deezer artist picture, Wikimedia Commons (free licences), Wikipedia. Sets item['imgs'], ['img'], ['img_urls'], ['photo_credit']."""
+    have = list(item.get("imgs") or [])
+    if len(have) >= need:
+        return False
     found = []
     names = subject_names(item)
-    print("Photo search for:", names)
+    print("Photo search for:", names, "| have %d photos, need %d" % (len(have), need))
     for name in names:
         got = deezer_photos(name) + commons_photos(name) + (wikipedia_photo(name) if len(found) < 2 else [])
         print("  ", name, "->", ["%s" % c.split(" ")[0] for _, c in got] or "nothing")
         found += got
-        if len(found) >= 6:
+        if len(found) >= 8:
             break
     if not found:
         return False
     cred = {u: c for u, c in found}
-    imgs, urls = download_photos([u for u, _ in found], want=4)
+    imgs, urls = download_photos([u for u, _ in found], want=need - len(have), known=have)
     if not imgs:
         return False
-    item["imgs"], item["img_urls"], item["img"] = imgs, urls, imgs[0]
-    names_c = []
+    base_credit = (item.get("photo_credit") or ("courtesy of " + item["fonte"])) if have and item.get("fonte") else ""
+    item["imgs"] = have + imgs
+    item["img_urls"] = list(item.get("img_urls") or []) + urls
+    item["img"] = item["imgs"][0]
+    names_c = [base_credit] if base_credit else []
     for u in urls:
         c = cred.get(u, "")
         if c and c not in names_c:
             names_c.append(c)
     item["photo_credit"] = ", ".join(names_c)
-    print("Photos from the search: %d | credit: %s" % (len(imgs), item["photo_credit"]))
+    print("Photos added from the search: %d | credit: %s" % (len(imgs), item["photo_credit"]))
     return True
 
 
@@ -1360,7 +1466,15 @@ def photo_credit(item):
 
 def post(item, history):
     enrich(item)
-    journalist(item)
+    if off_scene((item["titolo"] + " " + (item.get("testo") or item.get("riassunto") or ""))[:4000], item.get("fonte", "")):
+        print("Skipped (rule): not our scene, looks like hip-hop / rap / pop (the word 'trance' alone is not enough):", item["titolo"][:80])
+        item["scarta"] = True
+    else:
+        journalist(item)
+        ok, why = gemini_review(item)
+        if not ok:
+            print("Skipped (fact-check):", why or "genre or facts not supported by the article", "|", item["titolo"][:60])
+            item["scarta"] = True
     if item.get("scarta"):
         print("Editor skipped (not about the scene):", item["titolo"][:80])
         history.append(dict(id=item["id"], titolo=item["titolo"], data=dt.date.today().isoformat(), pubblicato=False, scartata=True))
@@ -1373,15 +1487,16 @@ def post(item, history):
         history.append(dict(id=item["id"], titolo=item["titolo"], data=dt.date.today().isoformat(), pubblicato=False, scartata=True))
         json.dump(history, open(HIST_PATH, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
         return False
-    if not item.get("imgs"):   # the page has no photo: search authentic photos of the people / places in the news
-        find_subject_photos(item)
-    if not item.get("imgs"):   # rule: every page except the last one is built on a real photo; no photo = no post
-        print("Skipped: no authentic photo found for this news:", item["titolo"][:80])
+    need = len(slide_kinds(item, trim=False)) - 1     # photo pages (every page except the last one); each needs a different photo
+    if len(item.get("imgs") or []) < need:
+        find_subject_photos(item, need)
+    if len(item.get("imgs") or []) < 2:   # rule: cover + at least one text page, each with its own real photo
+        print("Skipped: fewer than 2 different authentic photos for this news:", item["titolo"][:80])
         if item.get("paras"):
             history.append(dict(id=item["id"], titolo=item["titolo"], data=dt.date.today().isoformat(), pubblicato=False, scartata=True))
             json.dump(history, open(HIST_PATH, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
         return False
-    print("Editor:", "Gemini" if item.get("ai") else "simple (no GEMINI_API_KEY)", "| headline:", item.get("h"))
+    print("Editor:", "Gemini" if item.get("ai") else "simple (Gemini not used or failed, see lines above)", "| headline:", item.get("h"))
     print("Photo:", "found %dx%d" % item["img"].size if item["img"] else "none (text-only cover)",
           "| text length:", len(item["riassunto"]))
     issue = "%03d" % (len(history) + 1)
