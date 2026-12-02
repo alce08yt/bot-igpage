@@ -62,7 +62,13 @@ def feed_image(it):
 
 def read_feed(url):
     """Read an RSS feed. Returns a list of dicts: titolo, link, riassunto, data, fonte, foto."""
-    r = requests.get(url, timeout=30, headers=UA)
+    r = None
+    for attempt in range(3):   # busy servers (429/5xx) often answer on the second or third try
+        r = requests.get(url, timeout=30, headers=UA)
+        if r.status_code in (429, 500, 502, 503) and attempt < 2:
+            time.sleep(8 * (attempt + 1))
+            continue
+        break
     r.raise_for_status()
     root = ET.fromstring(r.content)
     items = []
@@ -87,12 +93,16 @@ def collect(feeds, keywords, max_days, history, extra_words=None):
     seen = {h["id"] for h in history}
     seen_titles = {h.get("titolo", "").lower() for h in history}
     now = dt.datetime.now(dt.timezone.utc)
-    cands = []
+    cands, ok_feeds = [], 0
     for url in feeds:
+        if "news.google.com" in url:
+            time.sleep(3)   # do not hammer Google News: too many quick requests get blocked
         try:
             cands += read_feed(url)
+            ok_feeds += 1
         except Exception as e:
-            print("Feed not read:", url, e)
+            print("Feed not read:", url[:90], str(e)[:80])
+    cnt = dict(used=0, nokw=0, genre=0, old=0)
     kw = [k.lower() for k in keywords]
     ex = [k.lower() for k in (extra_words or [])]
     out = []
@@ -102,19 +112,26 @@ def collect(feeds, keywords, max_days, history, extra_words=None):
         c["hit"] = sum(k in text for k in kw)
         if any(a.lower() in text for a in CFG.get("artisti_emergenti", [])):
             c["hit"] += 3   # emerging artists you follow come first
-        if (c["id"] in seen or c["titolo"].lower() in seen_titles or c["hit"] == 0 or not c["titolo"]):
+        if c["id"] in seen or c["titolo"].lower() in seen_titles:
+            cnt["used"] += 1
             continue
-        if ex and not any(k in text for k in ex):
+        if c["hit"] == 0 or not c["titolo"] or (ex and not any(k in text for k in ex)):
+            cnt["nokw"] += 1
             continue
         # only hard house / trance world: no techno, no 90s classic eurodance
         if any(k in text for k in CFG.get("parole_escluse", [])) and not any(k in text for k in ("hard house", "hard dance", "trance")):
+            cnt["genre"] += 1
             continue
         if "eurodance" in text and any(k in text for k in CFG.get("eurodance_vecchia", [])):
+            cnt["genre"] += 1
             continue
         if c["data"] and max_days and (now - c["data"]).days > max_days:
+            cnt["old"] += 1
             continue
         out.append(c)
     out.sort(key=lambda c: (-c["hit"], -(c["data"].timestamp() if c["data"] else 0)))
+    print("Feeds read: %d of %d | articles: %d | usable: %d | dropped: already used %d, no keyword %d, wrong genre %d, too old %d"
+          % (ok_feeds, len(feeds), len(cands), len(out), cnt["used"], cnt["nokw"], cnt["genre"], cnt["old"]))
     return out
 
 
