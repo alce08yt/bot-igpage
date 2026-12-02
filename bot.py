@@ -1,4 +1,4 @@
-"""HRTZ CULTURE bot: hard house / trance news and curiosities as a carousel (photo + story + details), with source credit.
+"""HRTZ CULTURE bot: hard house / trance news and curiosities as a carousel (headline, photo + story, quote, share/follow page), with source credit.
 Run: python bot.py   (publishes only if config.json has "pubblica": true)
 All text on the images and in the caption is in English.
 """
@@ -13,7 +13,7 @@ CFG = json.load(open(os.path.join(BASE, "config.json"), encoding="utf-8"))
 HIST_PATH = os.path.join(BASE, "data", "history.json")
 FACTS_PATH = os.path.join(BASE, "data", "facts.json")   # optional: your own curiosities (fallback)
 OUT_DIR = os.path.join(BASE, "docs", "cards")
-UA = {"User-Agent": "Mozilla/5.0 (compatible; hrtz-culture-bot)"}
+UA = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36"}
 FONT_REG = ["/usr/share/fonts/opentype/inter/Inter-Regular.otf", "/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf",
             "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", "C:/Windows/Fonts/arial.ttf"]
 FONT_BOLD = ["/usr/share/fonts/opentype/inter/Inter-Bold.otf", "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf",
@@ -22,7 +22,6 @@ S = 1080                      # square post, like the HRTZ template
 PURPLE = (150, 90, 235)       # frame and accents (from the template)
 WHITE = (240, 238, 245)
 GREY = (160, 158, 172)
-# the HRTZ CULTURE chrome logo (small PNG, so the bot needs no extra file). A bigger logo.png in assets/ is used if present.
 LOGO_B64 = "iVBORw0KGgoAAAANSUhEUgAAASwAAAAsCAMAAADo1HXzAAABCGlDQ1BJQ0MgUHJvZmlsZQAAeJx9kK1Ow1AYhp8DS/gJBMEEAnHExAxkIAhiaogGRwok61DtWVeztc1pCTcADoHFkRnuYLsF3EhIECguYSEBTU4bcmbKq568ecT7fSBeAGotGMW5dp2O7Ho9ufKJQFDEV1lKdQT8vJfu294/XlXW+mGmgDnQ0F2vB6IO1KOSm4aDktuGb/I0B3FmWF+4JyD6QDNa4GCBVaqNfw+0R8NrZXezEcaX58AqsEuGi0PH3F8qyRiOv2H5wXbBI0zvYOfDdo0n2LqFycx29iepr/2iqgFLgwF8PcOmB9uvsH7194iKbbLY5pCQEDEkRHJKjGIfySEtDjj6BabWPz+CHaivAAAAkFBMVEUCAQPx5fRPLGNRL28yG1LOquJ1TpxfMo5vTJBnYWqLZKz9/f21ktCiatbV1NViSXWolbSkpKWSXMiSaLWxksg2FVqjnqVqXJmKaqOgY6JsN6X/AP8AAP+pjbrJrdf/f/9YJipWMIZqT3jgpOBrawezs/cpEDR/f/95N8EAYwBXOm+zk8sAamqWbMKdnWH/v7/VEJjsAAAAMHRSTlMC+CVTIuySY2kTogLf3KZeoBytzK5JYhRuBYkBAcy0Agc0kQQEA0cCjQKCcwJ8BQSto4qVAAAOZUlEQVR42tVa53rbuBaEABKNpCmxqNuOnbr1vv/b3ZkDUt02ld0fWcSfY1Koc+ocSKmprdisglJay0M2dVQoimF4UXwKEwetvm42t97v1E80LJy2MGxEPReF/PDFuLvz7mML46v9XesNw3SWZbWv60z9XNOm9us5WteVbDl+cvzk8tThg+hrc5hdE2qeR6cH2crnr4tQ3IZNTl9kWqSpw2qzGkF/5tivqxBW9+44hAGCicoh3evlU2e9Md4CLD19NcPm2axtiY00ICNtnpAboBPQ5DOgtq7NMMUi6EyfL1ks8C98XixWq7DZbD5//t/JYbLUxvUh3ZPBmfbrocWxWWtraaausdHhg7WH4HrM4LmR3yahBajq+cNsluetNdpZPdkGM2VijnEYW0JjuI9VeAfnHk2AtTHOO2L30M3xgsZvou/yx0jN82/IKhvEYoxOEsIkWBsbyGuzfJrl89iVkRIbRcZPT9vlK+nzVKH703IaVN/qJ44rK+tMljlnJmJVqH4+LNqtKaFxxlVSs+vmHWbXmraeATW37tLWc2+icbY6nGRQzvlJexw0M2KWBJqNeMPeZSwjx3SP6NRFLF6PjduADmH8CYKXrbKRK8cPLVZ/q0U41baqLE5hJmOllR/EGm0TfaahoQEaUteERXZMYKQFwx8xGB4UkL0YAqdENYl2Gx1kBV250oYzTWigVjLrYZMZIKu2+dVRD2Z69q4mxpRbYxtpMVZV1WJp28XsQ39c8rxVbKqqgV5l1k3FSiwQK1mbz8p6dCU8ykfyAaJQDEhFG/TtbUntaHkETVuzsRI1uIYKnSCA7MQ94Z8y8JV5VPR6mVkfnNSozdxRJuo8jnqxRKj58cNtK5WXzdqvtIYavh/AsbEK+6wsoQJYmBT73U+KCcAKKlVFAwt47NVKJesaTfR7CPq07fa73a4IY26hIWLHM+DHbKtZSRu1Lp0pg0XCJMuqzE+RgmyiHpQ6G9083G3psQUDE6ddPrbJc1Oz5bd4N8NZ0+64pqkg5sZtG2LmB417P6jRqbbUqm1FDYGOGJeZSd4KQ12Fgdb1LYxdZEfr+EIcP4qkgzDYP20CLqBx9EQO56He4dx0uvANPkoYrRqLdeZJFH+ehZg671TMY2ydAUq3tANz0nYFW42pWyhG3lhC1awN0dPa+4/sCNoIlLamnCWwKudirfQEz648ZN/A62Q4A0IoA5W+JzfbQ8eM1YGCx0xl6RxUzRtYAzy9xVND19sAPvoy47BHo44575eTc0AvYjRmTKeh9WhFsWPTu0OCo1fO09u7BkLYum1sohMHmN1yb5f5kbVbAmTotaqmUVs8lut0lv27mYZnrgloXzJ7xOrOZHAPwAEQZQ2LjnT3AniWhTWNJ/NYIsIwFT7qy9mcQqJArk6WjQEHPZ4vP9zvBsWgT4RwMVnkYrKe8+Oui3e5R1bDScBPbW2Kvg3GbuGFStjhpzPycEYUaGP1XGLCFkdzCSvtzb0p/2qjTB6NmIi3vcq8PbFfJJbWQKe2CALI/EyHYLcq1E0N4D6f3yNLsDH7u8SxrWMsdBkNHSmhEIGPNx50DeWOwCoSKSSI8FjO0avCa5uTpAnInerMt35dJn8bsfARqxNf9NHSq4CkHCrSP81KggWrg9OobT0Kd0eKqphjZI4OzDrBirHvTpEQXngy63jKvIuxsf5l5RECvJ6IFGPRKxCBi25x8pRe6DUzjgGIsmL09RJFmD8igUSKZJHbPQ5ZJDpUJZQSWH2CbiQrKEL2Vq7wRYsnOSh775nPznvq1QujEaE6jt5nOyoEkGQeG7HHAFPP7iG76rOmq8GhWrq/x7iFNhkPvUDamnydnpYiWWKFaJDTFajNYsNTrFb+r6YbE90ycd+R051ShJKJBshRnvTKmKPe9cJ54nqdslJJQfvTQ5p6HZGNkyHNa4lEULZafNHFJjNIy9P/uhyg3ofV178pEDuXc0ClLJFaxw5/L72Y+Z+TKwOWHBChcDbzMAutUsA2SYeS93PCWGLK8ZoDbFA4JnQsJbicOQN9uzj9b9jaO6n3I/n0yC+6+R9LqTNk8kuCw+7Sa68YE5kU5blx2PRUrIq/RSixE8raxbXrkauCyuddt5ZJNmEy6gi0dJ7M+BCNVykRZgpCmMa014v+M0AJ+WXCVwk3OOgYHQkFbo2Y4OvjYMEoKCylSHOdhIOuzpfLQ146xOzsDXdjS1qONvnsDqwkAsHYZOWnxgOozK+pUZ2IB3lFcYfT0wNWmK7sGUpIE/TIfP1ZEzsaNA1Wu6XCDdzXJqy09YJVTE7fmtMaAYhBSZIqA0rgHF0KdXog0ymjvhUaQNLLGYMO/mNiPykz+ZrYUtqhZCN9v+6kpBCG2HJXpQt61R6wyhJWwJ5kyhsS3+yWfxYq56xiotK3VG9v4Z2RMRIrKCfe5R3yGPDlTaE2OvE/8Yu2F/JXprS382bE6X1V6R8lPekjZaJBRYopxVJjUwRKXopVjfypWw9lxi/3hdJArJDcCHVtB6wUTMx/wH8zhHYpsEDBIpPpvmx6+DhrOampmGvbyiZVSTQsM6k/EgxmsXkDzdyCT/bTglArNQYEwnm/yrz5iFEQKB8FqXwuJvKCTD3v/qCb0Zt7y6eiV9q25FCcM6J6nhErL8R8AtLR0xYrUG8MgrwzRawKYtW4PpL4q8EL/SbhTScbphw0qIIFP0Le+23KVmPCajt7gjDewyoVxAmUpD1PQKqpUDACTaqaVKze/Ex9HHr1Ch8iajWzwIpRkKRjKlVBpoWNlAih2plBr4BVWRlHc6EwzmgWcyOp91GZbEut9Bax7UPfk7CC04EiYodv1k6+fw0ixcdycFMsn6BRaJLBan1XanauV3ADAlVu1UZJhuSjmTyjbx2MNl8DE0d/ZWnINSO7a+BaXsBWs8v6ghZjpC/00Ey6tQ4rfnrfqiwjJ/QQgRDj/DuBDynCUMcBd/IgIkxsKtpA5rzW91reyd8tUzSJTIaFFPBIFSuebz+p3q7A7TUyxANWSgtWcPuwwSxoW2c3nCj5K20RWYYlkcXpf+/fQWujWCmL2x9ITmBO3l7RVMQQdYFUaUFyUcdjaSAVQL3NDvdr2VhUG5vW+7PLEWZeJtbH6z3qVZq67RWICTiXasp6OvA1ys667KDb5KKIg1gBc8LluRJF3VXrb2OsY4uMCQwQzBjFYxykjL/rhQpvOAsLVu8a5L+kQy/2Uj2yFJZUHUfuVbYtychYaAJaW4tKHSgnLsv+V7xjeJ8B00YEhxpiexJ6XocUESZIjoZqmeruwcrzpiCupe4LrDhSR4gUPBVYbXy7fjO8L5H6M0Q5LVZStXn52nNnqxvgWqlxgx7MciQnEPfzVcXCA/7D3caxBA2w1A8JwZY0t7SvTKqF38pFwNjw56mF9kxicRNSH/3A62w0bW4RxSKnynwqVsXgqln/QVKmEx+sUca0jffA6oXord6sjIaOVyhSUWrkjoblVUOZXbCcTwrK16AqnpePZJ7reCGBHcylbcvjNdAZRagkcUbQrUale5ynkvyruWi1XPuAp+aJp/aH3S6Ilbx0DBIem219WU69HWQsEE+NMgCrzynVsKRA3mVNRV70Xo75GXCtcUZq15b3EWmDdqy9nTgQj9KP3JlkjzMXs/n6XATII9rhmrt8RK2zPFwPJvZfpauKrW3LG0z11lWilKho2KNXCL1l0s26FzTSkxVisbVSxcSIKkVNlOE8NuHT5TE03TZ/kTS25E/vzyWTrOTSBb+2WyBGVt22sR4NYgeXDXeEBFmuHrzyuPGBnz5zbTskEuv1H5H5Tn+zGnWo4sMMeJPbdU9ob/L7cr6sJSU8VNNQZii73okV+MiLk6p8AlSLYsJltdAtBjTYIe8v5TVmoRd2xgmHzD7+Ssd+kSg7CzgkAyDoDiWzyFLjiVri+qIhi4f6Zr6DaM5zwKAxGiQKRTynXyC9VB65ahSKd2P1uJcrsyEFBJb12E2fMvr9sAEUbvkVBmyCeSVSQ8+vy0yj35or8zZhyMe0GBSq4712I5WcxrqOC3JHmA/VHbpCn66YQ8CO8aUPmGnrBgR9NOYyJNvhessdiyTxrLXHVqX/0nvCw1Wz03uf0wtFSkNu58ZbvPGDz8WkCgVKqrjXdHqlR05dS1H2UIzS92Z+xdFeD5sSh8sL7GxcZmhyd3O79irjhtFphsntOL8Q+lsXIHKpR/E+46tL02oVKPaGI5eW8DtgE5gUhtVPfZ+KLmy3e8vqz7jc8636gvqn7ZOw/d/wR6am3XHeQ78vKdk/3+/xgi+E798Dvmf1XeQCXlyosNuP4C1C6ncxBl/LGhsc72qxCHs2OdsOr3b7/Q6frZ43m+fnDb6ltygORT/eKXIZ+QkhaKX+rePsb13D/RvtpoYU1+Hl/GV4KwpdzXE9/eKOr6z9Wq04U67UFvK8OIIQFniCpoXFpWqdtrNBqXsadd5rxGuY4uSv8ItjhR0+XGU9S7WU38ORisDbMiUvg6C7kL8vWkjdilF9pHtxoycnDvMbr8Ovrlc84ezhrKFQzndHOyKcC4FsmV4CAuk5PxmsUjc1qk5Ic1zOz0d1a9UHVfzyRihHuiLcokPDF2IHNVNERi2u+i3PH4rRERKWAejTuJ6UlHPV73vAXxCruWhDcd4GHZK2GPFMWIRifD30m6uTQTOVPigWI47LcxWSp3Btmsvil/f4yAiSoG8geHyeJzW7UsHUL6RUMenfUe8GHBdXnumBmnhphMv/hGJR1MvFWUsIzg7PD0cVWZ71OrW7Ig06dFjOjka4kFAnb+a1lKHTXKfhd/lfAesyJt0wkuTbzkJfsQgnUSBp3rkKheLcp6VoADNV15F0/st7d8bCh8uQxIMvL4MjTnLxjrqE/w/peHo8tvmCEXGOP1QRkhdLPfi8fLhe9tzH/x9vFNG8xHl8HQAAAABJRU5ErkJggg=="
 
 
@@ -61,9 +60,9 @@ def feed_image(it):
 
 
 def read_feed(url):
-    """Read an RSS feed. Returns a list of dicts: titolo, link, riassunto, data, fonte, foto."""
+    """Read an RSS feed (retries on 429/5xx). Returns a list of dicts: titolo, link, riassunto, data, fonte, foto."""
     r = None
-    for attempt in range(3):   # busy servers (429/5xx) often answer on the second or third try
+    for attempt in range(3):
         r = requests.get(url, timeout=30, headers=UA)
         if r.status_code in (429, 500, 502, 503) and attempt < 2:
             time.sleep(8 * (attempt + 1))
@@ -93,29 +92,33 @@ def collect(feeds, keywords, max_days, history, extra_words=None):
     seen = {h["id"] for h in history}
     seen_titles = {h.get("titolo", "").lower() for h in history}
     now = dt.datetime.now(dt.timezone.utc)
-    cands, ok_feeds = [], 0
+    cands = []
+    ok_feeds = 0
     for url in feeds:
         if "news.google.com" in url:
-            time.sleep(3)   # do not hammer Google News: too many quick requests get blocked
+            time.sleep(3)   # be gentle: Google News throttles quick repeated requests
         try:
             cands += read_feed(url)
             ok_feeds += 1
         except Exception as e:
             print("Feed not read:", url[:90], str(e)[:80])
-    cnt = dict(used=0, nokw=0, genre=0, old=0)
     kw = [k.lower() for k in keywords]
     ex = [k.lower() for k in (extra_words or [])]
     out = []
+    cnt = dict(used=0, nokw=0, genre=0, old=0)
     for c in cands:
         c["id"] = hashlib.sha1((c["link"] or c["titolo"]).encode()).hexdigest()[:12]
         text = (c["titolo"] + " " + c["riassunto"]).lower()
         c["hit"] = sum(k in text for k in kw)
         if any(a.lower() in text for a in CFG.get("artisti_emergenti", [])):
             c["hit"] += 3   # emerging artists you follow come first
-        if c["id"] in seen or c["titolo"].lower() in seen_titles:
+        if c["id"] in seen or c["titolo"].lower() in seen_titles or not c["titolo"]:
             cnt["used"] += 1
             continue
-        if c["hit"] == 0 or not c["titolo"] or (ex and not any(k in text for k in ex)):
+        if c["hit"] == 0:
+            cnt["nokw"] += 1
+            continue
+        if ex and not any(k in text for k in ex):
             cnt["nokw"] += 1
             continue
         # only hard house / trance world: no techno, no 90s classic eurodance
@@ -175,32 +178,134 @@ def download_photo(url):
     return None
 
 
-def enrich(item):
-    """Adds item['img'] (PIL photo or None) and a longer summary taken from the article page (with credit)."""
-    item["img"] = None
-    url = real_url(item.get("link", ""))
-    page = ""
-    if url:
+HDR = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36",
+       "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8",
+       "Accept-Language": "en-US,en;q=0.9"}
+BAD_IMG = re.compile(r"(logo|icon|avatar|sprite|banner|advert|/ads?/|pixel|tracking|placeholder|\.svg|\.gif|emoji|author|profile|gravatar|badge|button|share|newsletter)", re.I)
+
+
+def ahash(im):
+    """Tiny fingerprint of a photo, to skip the same photo found twice (different crops/sizes)."""
+    g = im.convert("L").resize((8, 8), Image.LANCZOS)
+    px = list(g.getdata())
+    avg = sum(px) / 64
+    return sum((1 << i) for i, p in enumerate(px) if p > avg)
+
+
+def same_photo(a, b):
+    return bin(a ^ b).count("1") <= 8
+
+
+def article_images(page, base):
+    """Photo addresses in the article page: social image first, then the photos inside the article text."""
+    urls = [meta(page, "og:image", "twitter:image")]
+    m = re.search(r"<article\b.*?</article>", page, re.S | re.I)
+    body = m.group(0) if m else page
+    for t in re.findall(r"<img\b[^>]*>", body, re.I):
+        best = ""
+        ss = re.search(r'(?:data-)?srcset=["\']([^"\']+)', t, re.I)
+        if ss:
+            opts = []
+            for part in ss.group(1).split(","):
+                bits = part.strip().split()
+                if bits:
+                    w = int(re.sub(r"\D", "", bits[1]) or 0) if len(bits) > 1 else 0
+                    opts.append((w, bits[0]))
+            if opts:
+                best = max(opts)[1]
+        if not best:
+            s_ = re.search(r'(?:data-lazy-src|data-src|src)=["\']([^"\']+)', t, re.I)
+            best = s_.group(1) if s_ else ""
+        if best and not best.startswith("data:") and not BAD_IMG.search(best):
+            urls.append(best)
+    for l in re.findall(r"!\[[^\]]*\]\((https?://[^)\s]+)", page):   # reader (markdown) version
+        if not BAD_IMG.search(l):
+            urls.append(l)
+    out = []
+    for u in urls:
+        u = requests.compat.urljoin(base or "", html.unescape(u or "").strip())
+        if u.startswith("http") and u not in out:
+            out.append(u)
+    return out
+
+
+def download_photos(urls, want=3):
+    """Download up to `want` different photos, each at least 600 px wide."""
+    got, hashes = [], []
+    for u in urls[:14]:
+        im = download_photo(u)
+        if im is None:
+            continue
+        h = ahash(im)
+        if any(same_photo(h, x) for x in hashes):
+            continue
+        hashes.append(h)
+        got.append(im)
+        if len(got) >= want:
+            break
+    return got
+
+
+def find_quotes(paras):
+    """Quotes written inside the article (between quote marks), with who said it when the text tells."""
+    out = []
+    name = r"([A-Z][\w\.\-']+(?: (?:(?:van|von|de|der|di|da|le|la|del) )?[A-Z][\w\.\-']+){0,3})"
+    verb = r"(?:said|says|added|explained|explains|told [^,.]{1,30}|revealed|reveals|continued|admitted|noted|commented)"
+    for p in paras:
+        for m in re.finditer(r"[“\"]([^”\"]{45,230})[”\"]", p):
+            q = m.group(1).strip().rstrip(",")
+            who = ""
+            a = re.match(r"\s*,?\s*" + verb + r"\s+" + name, p[m.end(): m.end() + 80]) or re.match(r"\s*,?\s*" + name + r"\s+" + verb, p[m.end(): m.end() + 80])
+            b = re.search(name + r"\s+" + verb + r",?:?\s*$", p[max(0, m.start() - 80): m.start()])
+            if a:
+                who = a.group(1)
+            elif b:
+                who = b.group(1)
+            if q.count(" ") >= 7 and q not in [x["text"] for x in out]:
+                out.append(dict(text=q, who=who))
+    return out[:2]
+
+
+def norm_txt(t):
+    return re.sub(r"[^a-z0-9]+", " ", (t or "").lower()).strip()
+
+
+def fetch_page(url):
+    """Open the article like a normal browser. Returns the page text or ''. Falls back to a free 'reader' service if the site refuses."""
+    for attempt in (lambda: requests.get(url, timeout=25, headers=HDR),
+                    lambda: requests.get("https://r.jina.ai/" + url, timeout=40, headers={"Accept": "text/plain", "User-Agent": HDR["User-Agent"]})):
         try:
-            r = requests.get(url, timeout=25, headers=UA)
+            r = attempt()
             r.raise_for_status()
-            page = r.text[:600000]
-            item["link_vero"] = url
+            if len(r.text) > 1500:
+                return r.text[:900000]
         except Exception as e:
             print("Article not opened:", url[:80], e)
-    cand = [meta(page, "og:image", "twitter:image"), item.get("foto", "")] if page else [item.get("foto", "")]
-    for u in cand:
-        if u:
-            item["img"] = download_photo(requests.compat.urljoin(url or "", u))
-            if item["img"]:
-                break
+    return ""
+
+
+def enrich(item):
+    """Adds item['imgs'] (list of PIL photos, best first), item['img'] (the first one or None), item['paras'], item['quotes']
+    and a longer summary taken from the article page (with credit)."""
+    item["img"], item["imgs"], item["paras"], item["quotes"] = None, [], [], []
+    url = real_url(item.get("link", ""))
+    page = fetch_page(url) if url else ""
+    if page:
+        item["link_vero"] = url
+    cand = (article_images(page, url) if page else []) + ([requests.compat.urljoin(url or "", item["foto"])] if item.get("foto") else [])
+    item["imgs"] = download_photos(cand)
+    item["img"] = item["imgs"][0] if item["imgs"] else None
     if page:
         desc = clean(meta(page, "og:description", "description"))
-        paras = [clean(p) for p in re.findall(r"<p[^>]*>(.*?)</p>", page, re.S | re.I)]
-        paras = [p for p in paras if len(p) > 70 and "cookie" not in p.lower()]
-        item["testo"] = " ".join(paras[:10])[:6000]   # longer text for the journalist step
-        paras = paras[:2]
-        longer = " ".join(([desc] if desc else []) + paras)
+        if "<p" in page.lower():
+            paras = [clean(p) for p in re.findall(r"<p[^>]*>(.*?)</p>", page, re.S | re.I)]
+        else:   # reader (markdown) text
+            paras = [clean(re.sub(r"\[([^\]]*)\]\([^)]*\)", r"\1", l)) for l in page.splitlines() if not l.lstrip().startswith(("!", "#", "[", "Title:", "URL"))]
+        paras = [p for p in paras if len(p) > 70 and not re.search(r"cookie|subscribe|newsletter|all rights reserved", p, re.I)]
+        item["paras"] = paras[:25]
+        item["testo"] = " ".join(paras[:14])[:7000]   # longer text for the journalist step
+        item["quotes"] = find_quotes(paras[:25])
+        longer = " ".join(([desc] if desc else []) + paras[:2])
         if len(longer) > len(item["riassunto"]) + 40:
             item["riassunto"] = longer
     return item
@@ -210,7 +315,7 @@ def enrich(item):
 def clean_title(t):
     """Remove site names, [tags], 'Review:' prefixes and shouting from a raw feed title."""
     t = re.sub(r"\s*[\[(](festival review|review|watch|listen|premiere|exclusive|video|stream|interview|news|update)[\])]\s*", " ", t, flags=re.I)
-    m = re.search(r"\s[|–—-]\s+([^|–—-]{2,40})$", t)
+    m = re.search(r"\s[|\u2013\u2014-]\s+([^|\u2013\u2014-]{2,40})$", t)
     if m and len(m.group(1).split()) <= 4 and len(t.split()) > 6:   # trailing " - Site Name"
         t = t[:m.start()]
     t = re.sub(r"^(exclusive|watch|listen|premiere|stream)\s*[:|]\s*", "", t, flags=re.I)
@@ -227,18 +332,18 @@ def journalist_ai(item):
     if not key or len(text) < 200:
         return None
     prompt = (
-        "You are the news editor of HRTZ CULTURE, an Instagram magazine about hard house and trance. "
-        "Rewrite the story below as a sharp, professional magazine piece for Instagram. "
-        "Use ONLY facts present in the source text: never invent names, dates, places or quotes. "
-        "Plain, confident English, no hype, no emojis, no hashtags, no clickbait. "
+        "You are the news editor of HRTZ CULTURE, a stylish Instagram magazine about hard house and trance. "
+        "Rewrite the story below as a punchy, professional magazine carousel. "
+        "Use ONLY facts present in the source text: never invent names, dates, places or numbers. "
+        "Plain, confident English, no emojis, no hashtags. The headline must grab attention (a strong hook) but stay truthful, never false clickbait. "
         "Return JSON only with keys: "
-        '"headline" (max 70 chars, active voice, no site name, no brackets), '
-        '"standfirst" (one sentence, max 140 chars, adds what the headline does not), '
-        '"points" (3 or 4 short sentences, each max 120 chars, in order of importance, each a different fact), '
-        '"facts" (2 to 4 objects {"label","value"} with label in WHO, WHAT, WHEN, WHERE, WHY IT MATTERS; value max 60 chars; skip what the text does not say), '
+        '"headline" (max 75 chars, active voice, strong hook, no site name, no brackets), '
+        '"standfirst" (one sentence, max 130 chars, adds what the headline does not), '
+        '"points" (4 or 5 short sentences, each max 130 chars, the most interesting facts in order, each a different fact), '
+        '"quotes" (0 to 2 objects {"text","who"}: "text" must be copied WORD FOR WORD from the source text, 45 to 220 chars; "who" the speaker if the text says it, else ""), '
         '"caption" (2 to 3 sentences for the Instagram caption, max 400 chars). '
         "If the text is not about hard house, trance or the dance scene, return {\"skip\": true}.\n\n"
-        "TITLE: " + item["titolo"] + "\nSOURCE: " + item.get("fonte", "") + "\nTEXT: " + text[:5000])
+        "TITLE: " + item["titolo"] + "\nSOURCE: " + item.get("fonte", "") + "\nTEXT: " + text[:6000])
     model = CFG.get("modello_gemini", "gemini-2.5-flash")
     try:
         r = requests.post("https://generativelanguage.googleapis.com/v1beta/models/%s:generateContent" % model,
@@ -256,7 +361,7 @@ def journalist_ai(item):
 
 
 def journalist(item):
-    """Fills item['h'] (headline), item['sub'] (standfirst), item['pts'] (points), item['facts'], item['cap'].
+    """Fills item['h'] (headline), item['sub'] (standfirst), item['pts'] (points), item['quotes'], item['cap'].
     With GEMINI_API_KEY: Gemini rewrites. Without: the simple editor cleans title and picks the best sentences."""
     ai = journalist_ai(item)
     if ai and ai.get("skip"):
@@ -265,8 +370,15 @@ def journalist(item):
     if ai:
         item["h"] = clean_title(ai["headline"])
         item["sub"] = (ai.get("standfirst") or "").strip()
-        item["pts"] = [p.strip() for p in ai["points"] if p.strip()][:4]
-        item["facts"] = [(f.get("label", "").upper(), f.get("value", "")) for f in (ai.get("facts") or []) if f.get("label") and f.get("value")][:4]
+        item["pts"] = [p.strip() for p in ai["points"] if p.strip()][:5]
+        src = norm_txt(item.get("testo") or item.get("riassunto"))
+        good = []
+        for q in (ai.get("quotes") or []):   # a quote is kept only if it really appears in the article
+            t = (q.get("text") or "").strip().strip("“”\"")
+            if 30 <= len(t) <= 240 and norm_txt(t) in src:
+                good.append(dict(text=t, who=(q.get("who") or "").strip()))
+        if good:
+            item["quotes"] = good[:2]
         item["cap"] = (ai.get("caption") or "").strip()
         item["ai"] = True
         return item
@@ -274,21 +386,20 @@ def journalist(item):
     item["sub"] = ""
     src = item.get("testo") or item["riassunto"]
     pts = []
-    for s_ in sentences(src, n=12, max_chars=5000):
-        if len(s_) > 190 or s_.lower()[:40] == item["titolo"].lower()[:40]:
+    for s_ in sentences(src, n=14, max_chars=6000):
+        if len(s_) > 170 or s_.lower()[:40] == item["titolo"].lower()[:40] or "“" in s_ or '"' in s_:
             continue
         if re.search(r"(subscribe|newsletter|sign up|follow us|read more|all rights|advert)", s_, re.I):
             continue
         pts.append(s_)
-        if len(pts) == 3:
+        if len(pts) == 4:
             break
     item["pts"] = pts if len(pts) >= 2 else []
-    item["facts"] = []
     item["cap"] = ""
     return item
 
 
-# ---------------------------------------------------------------- facts for the "details" slide
+# ---------------------------------------------------------------- facts
 def kind_of(item):
     t = (item["titolo"] + " " + item["riassunto"]).lower()
     if item.get("fatto"):
@@ -427,106 +538,162 @@ def tag(d, x, y, text):
 X0, W0 = 97, S - 194   # content column inside the frame
 
 
+def fit_title(txt, maxw, max_h, smax=104, smin=46, gap=1.08):
+    """Biggest size at which the headline fits in the box. Returns (size, lines)."""
+    size = smax
+    while True:
+        lines = wrap_px(txt, font(size, True), maxw)
+        if len(lines) * int(size * gap) <= max_h or size <= smin:
+            break
+        size -= 2
+    while len(lines) * int(size * gap) > max_h and len(lines) > 1:
+        lines = lines[:-1]
+        lines[-1] = lines[-1].rstrip(" .,;:") + "…"
+    return size, lines
+
+
+def darken(im, top=0.5, bottom=0.95):
+    """Photo darker towards the bottom, so white text stays readable on top of it."""
+    w, h = im.size
+    mask = Image.linear_gradient("L").resize((w, h)).point(lambda v: int(255 * (top + (bottom - top) * (v / 255) ** 1.4)))
+    return Image.composite(Image.new("RGB", (w, h), (10, 10, 11)), im, mask)
+
+
+def credit(img, d, x, y, text):
+    f = font(18)
+    w = int(d.textlength(text, font=f)) + 16
+    d.rectangle([x, y - 26, x + w, y], fill=(10, 10, 11))
+    d.text((x + 8, y - 23), text, font=f, fill=GREY)
+
+
 def slide_cover(item, issue, tot):
+    """Page 1: the whole page is the headline. With a photo it is the full background."""
     img = background()
-    d = ImageDraw.Draw(img)
     label = "DID YOU KNOW" if item.get("fatto") else "NEWS"
     head = item.get("h") or item["titolo"]
+    FX0, FY0, FX1, FY1 = 80, 76, S - 80, S - 76
     if item.get("img"):
-        # photo on top, headline + standfirst underneath
-        ph = fit_photo(item["img"], W0, 430)
-        img.paste(ph, (X0, 195))
-        d.rectangle([X0, 195, X0 + W0, 195 + 430], outline=PURPLE, width=2)
-        tag(d, X0, 195 + 430 - 38, label)
-        y = draw_text(d, head, X0, 655, W0, 50, 30, 3, WHITE, True, 1.18)
-        if item.get("sub") and y < 850:
-            draw_text(d, item["sub"], X0, y + 12, W0, 28, 22, 2, GREY, False, 1.3)
-    else:
-        # no photo: big headline, standfirst, logo in the free space below (never on top of the text)
-        tag(d, X0, 230, label)
-        y = draw_text(d, head, X0, 310, W0, 78, 42, 6, WHITE, True, 1.16)
-        if item.get("sub"):
-            y = draw_text(d, item["sub"], X0, y + 16, W0, 30, 24, 3, GREY, False, 1.3)
-        room = 905 - (y + 20)
-        if room >= 90:
-            w = min(520, int(room * 5.6))
-            paste_logo(img, w, (S + w) // 2, y + 20 + (room - int(w * 0.18)) // 2)
-    d.text((X0 + W0 - 130, 922), "Swipe >>>", font=font(22), fill=GREY)
+        ph = darken(fit_photo(item["img"], FX1 - FX0, FY1 - FY0))
+        img.paste(ph, (FX0, FY0))
+    d = ImageDraw.Draw(img)
+    d.rectangle([78, 74, S - 78, S - 74], outline=PURPLE, width=2)
+    sub = item.get("sub", "")
+    sub_lines = wrap_px(sub, font(30), W0)[:2] if sub else []
+    sub_h = (len(sub_lines) * 40 + 24) if sub_lines else 0
+    y_end = 890
+    size, lines = fit_title(head, W0, y_end - sub_h - 270 - 70)   # box between the logo and the footer
+    total = len(lines) * int(size * 1.08)
+    y = y_end - sub_h - total
+    tag(d, X0, y - 62, label)
+    for ln in lines:
+        d.text((X0, y), ln, font=font(size, True), fill=WHITE)
+        y += int(size * 1.08)
+    y += 20
+    for ln in sub_lines:
+        d.text((X0, y), ln, font=font(30), fill=(205, 200, 220))
+        y += 40
+    if not item.get("img"):
+        room = (y_end - sub_h - total - 70) - 215   # free space above the tag: big logo there, never over the text
+        if room >= 110:
+            w = min(560, int(room * 5.6))
+            paste_logo(img, w, (S + w) // 2, 215 + (room - int(w * 0.18)) // 2)
+    d.text((X0 + W0 - 130, 922), "Swipe >>>", font=font(22), fill=WHITE if item.get("img") else GREY)
     chrome(img, "NEWS" if not item.get("fatto") else "STORY", issue, 1, tot)
     return img
 
 
-def slide_story(item, issue, n, tot, source_line=False):
+def slide_story(item, issue, n, tot):
+    """Page 2: a photo from the article and the main points."""
     img = background()
     d = ImageDraw.Draw(img)
-    y = 200
-    if item.get("img"):
-        ph = fit_photo(item["img"], W0, 210).filter(ImageFilter.GaussianBlur(2))
-        ph = Image.blend(ph, Image.new("RGB", ph.size, (17, 17, 18)), 0.55)
-        img.paste(ph, (X0, y))
-        d.rectangle([X0, y, X0 + W0, y + 210], outline=PURPLE, width=2)
-        y += 210 + 38
-    d.text((X0, y), "THE STORY", font=font(28, True), fill=PURPLE)
-    y += 58
-    sents = item.get("pts") or sentences(item["riassunto"]) or [item["riassunto"][:400]]
-    size = 38
-    while size > 26:  # shrink until all points fit above the footer (and the source line)
-        h = sum(len(wrap_px(s, font(size), W0 - 50)) * int(size * 1.3) + 26 for s in sents)
-        if y + h < 870:
+    imgs = item.get("imgs") or []
+    photo = imgs[1] if len(imgs) > 1 else (imgs[0] if imgs else None)
+    sents = list((item.get("pts") or sentences(item["riassunto"]) or [item["riassunto"][:400]]))[:5]
+    top, bottom = 200, 880
+    size = 34
+    while True:
+        h = sum(len(wrap_px(s, font(size), W0 - 50)) * int(size * 1.3) + 22 for s in sents)
+        room = bottom - top - 40 - 58 - h   # what is left for the photo
+        if not photo or room >= 190 or size <= 26:
             break
         size -= 2
+    while photo and room < 150 and len(sents) > 2:
+        sents = sents[:-1]
+        h = sum(len(wrap_px(s, font(size), W0 - 50)) * int(size * 1.3) + 22 for s in sents)
+        room = bottom - top - 40 - 58 - h
+    y = top
+    if photo and room >= 150:
+        ph_h = min(room, 340)
+        ph = fit_photo(photo, W0, ph_h)
+        img.paste(ph, (X0, y))
+        d.rectangle([X0, y, X0 + W0, y + ph_h], outline=PURPLE, width=2)
+        credit(img, d, X0 + 2, y + ph_h - 2, "Photo: " + (item.get("fonte") or "source"))
+        y += ph_h + 40
+    d.text((X0, y), "THE STORY", font=font(28, True), fill=PURPLE)
+    y += 58
     for s in sents:
         d.rectangle([X0, y + int(size * 0.35), X0 + 14, y + int(size * 0.35) + 14], fill=PURPLE)
-        y = draw_text(d, s, X0 + 40, y, W0 - 50, size, size, 8) + 26
-    if source_line:
-        d.text((X0, 890), "Source: %s  |  Full article: link in the caption" % (item.get("fonte") or "n/a"), font=font(21), fill=GREY)
+        y = draw_text(d, s, X0 + 40, y, W0 - 50, size, size, 6) + 22
     chrome(img, "NEWS" if not item.get("fatto") else "STORY", issue, n, tot)
     return img
 
 
-def slide_details(item, issue, n, tot, data_txt):
+def slide_quote(item, issue, n, tot):
+    """A quote from the article (only if the article has one), with a second photo when there is one."""
     img = background()
     d = ImageDraw.Draw(img)
-    d.text((X0, 215), "THE DETAILS", font=font(28, True), fill=PURPLE)
-    rows = list(item.get("facts") or [])
-    art = artists_in(item)
-    if not rows:
-        rows = [("TYPE", kind_of(item))]
-    if not item.get("facts") and art:
-        rows.append(("ARTISTS", ", ".join(art)))
-    if data_txt and not any(k == "WHEN" for k, _ in rows):
-        rows.append(("DATE", data_txt))
-    rows.append(("SOURCE", item["fonte"] or "Not listed"))
-    if item.get("img") and not item.get("facts"):
-        rows.append(("PHOTO", "Courtesy of " + (item["fonte"] or "the source")))
-    rows = rows[:5]
-    col = 270 if item.get("facts") else 190
+    q = item["quotes"][0]
+    imgs = item.get("imgs") or []
+    y = 215
+    if len(imgs) > 2:
+        ph = fit_photo(imgs[2], W0, 230)
+        img.paste(ph, (X0, y))
+        d.rectangle([X0, y, X0 + W0, y + 230], outline=PURPLE, width=2)
+        credit(img, d, X0 + 2, y + 228, "Photo: " + (item.get("fonte") or "source"))
+        y += 270
+    d.text((X0, y - 20), "“", font=font(150, True), fill=PURPLE)
+    y += 100
+    text = q["text"]
+    size = 48
+    while size > 28 and len(wrap_px(text, font(size, True), W0)) * int(size * 1.25) > 880 - y - 90:
+        size -= 2
+    y = draw_text(d, text, X0, y, W0, size, size, 12, WHITE, True, 1.25) + 24
+    who = ("— " + q["who"]) if q.get("who") else "— " + (item.get("fonte") or "")
+    d.text((X0, min(y, 880)), who, font=font(28, True), fill=PURPLE)
+    chrome(img, "NEWS" if not item.get("fatto") else "STORY", issue, n, tot)
+    return img
+
+
+def slide_cta(item, issue, n, tot):
+    """Last page: ask to share, comment and follow."""
+    img = background()
+    d = ImageDraw.Draw(img)
+    d.text((X0, 215), "ENJOYED THIS?", font=font(28, True), fill=PURPLE)
+    handle = "@" + CFG["nome_pagina"].replace(" ", ".").lower()
+    rows = [("SHARE", "Send it to the friend who lives for hard house."),
+            ("COMMENT", "Tell us what you think, we read everything."),
+            ("FOLLOW", handle + " for new hard house & trance news.")]
     y = 285
-    for k, v in rows:
-        d.line([X0, y - 14, X0 + W0, y - 14], fill=(60, 45, 95), width=1)
-        d.text((X0, y + 6), k, font=font(22, True), fill=GREY)
-        y = max(draw_text(d, v, X0 + col, y, W0 - col, 36, 26, 2, WHITE, True), y + 50) + 28
-    d.text((X0, 810), "Liked it?", font=font(40, True), fill=WHITE)
-    d.text((X0, 862), "Save it, share it. Full article: link in the caption.", font=font(26), fill=GREY)
+    for big, small in rows:
+        d.line([X0, y, X0 + W0, y], fill=(60, 45, 95), width=1)
+        d.rectangle([X0, y + 44, X0 + 22, y + 66], fill=PURPLE)
+        d.text((X0 + 48, y + 22), big, font=font(66, True), fill=WHITE)
+        d.text((X0 + 48, y + 108), small, font=font(26), fill=GREY)
+        y += 200
     chrome(img, "NEWS" if not item.get("fatto") else "STORY", issue, n, tot)
     return img
 
 
 def make_slides(item, issue):
-    """Return the list of images (PIL) of the carousel: cover, story (if there is text), details."""
+    """Carousel: 1 cover (headline), 2 story (photo + points), 3 quote (only if the article has one), last: share/comment/follow."""
     ha = has_summary(item)
-    tot = 3 if ha else 2
-    data_txt = item["data"].strftime("%d %b %Y") if item.get("data") else ""
-    rich = bool(item.get("facts") or artists_in(item))   # the details page only when it has real facts
-    tot = (1 + (1 if ha else 0) + (1 if rich else 0)) or 1
-    if tot == 1:
-        rich, tot = True, 2   # never a lonely cover
-    slides = [slide_cover(item, issue, tot)]
-    if ha:
-        slides.append(slide_story(item, issue, 2, tot, source_line=not rich))
-    if rich:
-        slides.append(slide_details(item, issue, tot, tot, data_txt))
-    return slides
+    kinds = ["cover"] + (["story"] if ha else []) + (["quote"] if ha and item.get("quotes") else []) + ["cta"]
+    tot = len(kinds)
+    out = []
+    for i, k in enumerate(kinds, 1):
+        out.append(slide_cover(item, issue, tot) if k == "cover" else slide_story(item, issue, i, tot) if k == "story"
+                   else slide_quote(item, issue, i, tot) if k == "quote" else slide_cta(item, issue, i, tot))
+    return out
 
 
 def caption(item):
@@ -538,18 +705,15 @@ def caption(item):
         if len(riass) > 450:
             riass = riass[:450].rsplit(" ", 1)[0] + "…"
         c += riass + "\n\n"
-    c += f"Type: {kind_of(item)}"
-    art = artists_in(item)
-    if art:
-        c += " | Artists: " + ", ".join(art)
-    c += "\n\n"
+    c += "Follow @" + CFG["nome_pagina"].replace(" ", ".").lower() + " for daily hard house & trance news.\n\n"
     if item.get("link", "").startswith("http"):
         c += f"Source: {item['fonte']} - {item.get('link_vero') or item['link']}\n"
     elif item.get("fonte"):
         c += f"Source: {item['fonte']}\n"
-    if item.get("img"):
-        c += f"Photo: courtesy of {item['fonte']}\n"
+    if item.get("imgs") or item.get("img"):
+        c += f"Photos: courtesy of {item['fonte']}\n"
     tags = "#hardhouse #trance #psytrance #harddance #dj #edm #electronicmusic #clubbing #festival"
+    art = artists_in(item)
     return c + "\n" + tags + "".join(" #" + re.sub(r"\W", "", a.lower()) for a in art)
 
 
