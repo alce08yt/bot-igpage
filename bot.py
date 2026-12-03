@@ -1476,7 +1476,7 @@ def ig(path, **data):
     r = requests.post(f"https://graph.facebook.com/v21.0/{uid}/{path}",
                       data=dict(access_token=tok, **data), timeout=60)
     if r.status_code >= 400:
-        raise RuntimeError("Instagram %s failed: %s" % (path, graph_error(r)))
+        raise RuntimeError("Instagram %s failed: %s%s" % (path, graph_error(r), " | HINT: the token has no valid Page permissions: use the Page token from me/accounts (generated with pages_show_list, pages_read_engagement, pages_manage_posts, instagram_basic, instagram_content_publish)" if "impersonating" in r.text else ""))
     return r.json()["id"]
 
 
@@ -1492,7 +1492,52 @@ def wait_ready(cid):
         time.sleep(3)
 
 
+def ig_preflight():
+    """Read-only check of the Instagram / Facebook credentials, printed in the log, before anything is published.
+    Returns an explanation string when something is clearly wrong, otherwise ''."""
+    tok = ig_token()
+    uid = os.environ.get("IG_USER_ID", "").strip()
+    pid = os.environ.get("FB_PAGE_ID", "").strip()
+    if not tok or not uid:
+        return "IG_USER_ID or the token is missing"
+    base = "https://graph.facebook.com/v21.0/"
+    problem = ""
+    try:
+        r = requests.get(base + "me", params=dict(fields="id,name", access_token=tok), timeout=30)
+        me = r.json()
+        if r.status_code >= 400:
+            print("Instagram check: token rejected by Meta:", graph_error(r))
+            return "the token is not accepted by Meta (expired, revoked or wrong secret)"
+        print("Instagram check: the token belongs to '%s' (id %s)" % (me.get("name"), me.get("id")))
+        if pid and me.get("id") != pid:
+            problem = ("the token is NOT the Page token of the Page FB_PAGE_ID (%s): it belongs to '%s'. "
+                       "In Graph API Explorer run me/accounts and copy the access_token of the Page HRTZ Culture, not the user token" % (pid, me.get("name")))
+            print("Instagram check: WARNING,", problem)
+        if pid:
+            r = requests.get(base + pid, params=dict(fields="name,instagram_business_account{id,username}", access_token=tok), timeout=30)
+            if r.status_code < 400:
+                ib = r.json().get("instagram_business_account") or {}
+                if ib:
+                    print("Instagram check: the Page is linked to the Instagram account @%s (id %s)" % (ib.get("username"), ib.get("id")))
+                    if ib.get("id") != uid:
+                        problem = "IG_USER_ID (%s) is not the Instagram account linked to the Page (%s, @%s): fix the secret IG_USER_ID" % (uid, ib.get("id"), ib.get("username"))
+                        print("Instagram check: WARNING,", problem)
+                else:
+                    problem = "the Page has no Instagram professional account linked (or the token lacks the instagram permissions)"
+                    print("Instagram check: WARNING,", problem)
+            else:
+                print("Instagram check: Page lookup failed:", graph_error(r))
+        r = requests.get(base + uid, params=dict(fields="username", access_token=tok), timeout=30)
+        print("Instagram check: IG_USER_ID", "-> @" + str(r.json().get("username")) if r.status_code < 400 else "-> lookup failed: " + graph_error(r))
+    except Exception as e:
+        print("Instagram check skipped:", str(e)[:100])
+    return problem
+
+
 def publish_carousel(urls, text):
+    why = ig_preflight()
+    if why:
+        raise RuntimeError("Instagram not published, credentials problem: " + why)
     kids = []
     for u in urls:
         k = ig("media", image_url=u, is_carousel_item="true")
@@ -2287,6 +2332,8 @@ def post(item, history):
         print("Facebook:", "ready" if facebook_ready() else "secrets FB_PAGE_ID / FB_PAGE_ACCESS_TOKEN not set yet")
         print("Instagram:", "ready (token: %s)" % ("IG_ACCESS_TOKEN" if os.environ.get("IG_ACCESS_TOKEN", "").strip() else "same as Facebook page")
               if os.environ.get("IG_USER_ID", "").strip() and ig_token() else "IG_USER_ID or token not set yet")
+        if os.environ.get("IG_USER_ID", "").strip() and ig_token():
+            ig_preflight()
         print("Test mode: nothing published (config.json -> pubblica: false). Images in", OUT_DIR)
     history.append(entry)
     json.dump(history, open(HIST_PATH, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
