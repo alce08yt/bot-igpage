@@ -79,9 +79,13 @@ def font(size, bold=False):
 
 
 def clean(t):
-    t = re.sub(r"<[^>]+>", " ", t or "")
+    t = re.sub(r"<[^>]+>", " ", t or "")     # tags become spaces, so "<a>The Portal</a>," leaves " The Portal ," behind: fixed below
     t = html.unescape(t)
-    return re.sub(r"\s+", " ", t).strip()
+    t = re.sub(r"\s+", " ", t).strip()
+    t = re.sub(r"([\u2018\u201c]) ([^\u2018\u2019\u201c\u201d]{1,80}?) \1", lambda m: m.group(1) + m.group(2) + {"\u2018": "\u2019", "\u201c": "\u201d"}[m.group(1)], t)
+    t = re.sub(r"([\u2018\u201c(\[]) +", r"\1", t)
+    t = re.sub(r" +([\u2019\u201d)\],.;:!?])", r"\1", t)
+    return t
 
 
 GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta"
@@ -101,59 +105,95 @@ def gemini_models(key):
     return [n for _, n in sorted(found, reverse=True)]
 
 
-def gemini_post(params=None, timeout=45, json=None):
-    """One place for every Gemini call: finds a working model (config model first, then the newest flash the key can use,
-    then the 'gemini-flash-latest' alias), retries without 'temperature' if the new model refuses it, and moves on to the
-    next model when one is retired (404), overloaded (429/5xx) or too slow (timeout). A model that failed is not asked again
-    for the rest of the run, so a broken model costs time only once."""
-    key = (params or {}).get("key", "")
-    dead = _GEM.setdefault("dead", set())
-    tried = []
-    order = [CFG.get("modello_gemini")] if not _GEM["model"] else [_GEM["model"]]
-    last = None
-    for attempt in range(12):
-        cand = [m for m in order if m and m not in tried and m not in dead]
-        if not cand:
-            if "listed" not in tried:
-                tried.append("listed")
-                try:
-                    order += gemini_models(key) + ["gemini-flash-latest"]
-                except Exception as e:
-                    print("Gemini model list failed:", str(e)[:80])
-                    order += ["gemini-flash-latest"]
-                continue
+def _gem_extras(model):
+    """New Gemini models 'think' before answering, which can take minutes: ask for the lightest thinking."""
+    if "2.5" in model:
+        return {"thinkingConfig": {"thinkingBudget": 0}}
+    if re.search(r"gemini-(\d+)", model) and int(re.search(r"gemini-(\d+)", model).group(1)) >= 3:
+        return {"thinkingConfig": {"thinkingLevel": "low"}}
+    return {}
+
+
+def _gem_call(model, params, timeout, json):
+    """One request to one model. If the model refuses an option (HTTP 400) the options are removed one by one."""
+    url = "%s/models/%s:generateContent" % (GEMINI_URL, model)
+    cfg0 = dict((json or {}).get("generationConfig", {}))
+    variants = [dict(cfg0, **_gem_extras(model))]
+    if "temperature" in cfg0:
+        variants.append({k: v for k, v in variants[0].items() if k != "temperature"})
+    variants.append({k: v for k, v in cfg0.items() if k not in ("temperature", "thinkingConfig")})
+    seen, r = [], None
+    for cfg in variants:
+        if cfg in seen:
+            continue
+        seen.append(cfg)
+        r = requests.post(url, params=params, timeout=timeout, json=dict(json, generationConfig=cfg) if cfg or "generationConfig" in json else json)
+        if r.status_code != 400:
             break
-        model = cand[0]
-        tried.append(model)
-        url = "%s/models/%s:generateContent" % (GEMINI_URL, model)
+    return r
+
+
+def gemini_post(params=None, timeout=40, json=None):
+    """One place for every Gemini call. The first call looks for a model that really answers (config model, then the newest flash
+    models the key can use, then 'gemini-flash-latest'), testing each with a tiny question and a short timeout. Models that are
+    retired (404), overloaded (429/5xx) or silent (timeout) are skipped for the rest of the run. If no model answers, Gemini is
+    switched off for the run, so the bot goes on with its own rules instead of waiting minutes on every step."""
+    key = (params or {}).get("key", "")
+    if _GEM.get("down"):
+        raise RuntimeError("Gemini switched off for this run (no model answered)")
+    dead = _GEM.setdefault("dead", set())
+    if not _GEM["model"]:
+        order = [CFG.get("modello_gemini")]
         try:
-            r = requests.post(url, params=params, timeout=timeout, json=json)
-            if r.status_code == 400 and json and "temperature" in json.get("generationConfig", {}):
-                cfg = dict(json["generationConfig"])
-                cfg.pop("temperature", None)
-                r = requests.post(url, params=params, timeout=timeout, json=dict(json, generationConfig=cfg))
-            for wait in (3, 6):   # temporary overload (429 / 5xx): wait a little and ask the same model again
-                if r.status_code not in (429, 500, 502, 503, 504):
-                    break
-                time.sleep(wait)
-                r = requests.post(url, params=params, timeout=timeout, json=json)
-        except requests.exceptions.RequestException as e:
-            print("Gemini model not answering (%s): %s" % (type(e).__name__, model))
-            dead.add(model)
-            continue
-        if r.status_code == 404 or r.status_code in (429, 500, 502, 503, 504):
-            print("Gemini model not available (%d): %s" % (r.status_code, model))
-            if r.status_code == 404 or model != _GEM["model"]:
+            order += gemini_models(key) + ["gemini-flash-latest"]
+        except Exception as e:
+            print("Gemini model list failed:", str(e)[:80])
+            order += ["gemini-flash-latest"]
+        probe = {"contents": [{"parts": [{"text": "Reply with the single word OK."}]}], "generationConfig": {"maxOutputTokens": 16}}
+        tested = 0
+        for model in [m for i, m in enumerate(order) if m and m not in order[:i] and m not in dead]:
+            if tested >= 5:
+                break
+            tested += 1
+            try:
+                r = _gem_call(model, params, 20, probe)
+            except requests.exceptions.RequestException as e:
+                print("Gemini model not answering (%s): %s" % (type(e).__name__, model))
                 dead.add(model)
-            last = r
+                continue
+            if r.status_code < 400:
+                _GEM["model"] = model
+                print("Gemini model in use:", model)
+                break
+            print("Gemini model not available (%d): %s" % (r.status_code, model))
+            dead.add(model)
+        if not _GEM["model"]:
+            _GEM["down"] = True
+            print("Gemini: no model answered, switched off for this run (the bot uses its own rules)")
+            raise RuntimeError("no Gemini model available")
+    model = _GEM["model"]
+    last = None
+    for attempt in range(3):
+        try:
+            r = _gem_call(model, params, timeout, json)
+        except requests.exceptions.RequestException as e:
+            print("Gemini call failed (%s), attempt %d" % (type(e).__name__, attempt + 1))
+            _GEM["fails"] = _GEM.get("fails", 0) + 1
+            if _GEM["fails"] >= 3:
+                _GEM["down"] = True
+                print("Gemini: too many failures, switched off for this run")
+                raise RuntimeError("Gemini not answering")
             continue
-        if r.status_code < 400 and _GEM["model"] != model:
-            _GEM["model"] = model
-            print("Gemini model in use:", model)
+        if r.status_code in (429, 500, 502, 503, 504):
+            last = r
+            time.sleep(4 * (attempt + 1))
+            continue
+        if r.status_code < 400:
+            _GEM["fails"] = 0
         return r
     if last is not None:
         return last
-    raise RuntimeError("no Gemini model available")
+    raise RuntimeError("Gemini not answering")
 
 
 # ---------------------------------------------------------------- reading feeds
@@ -1640,7 +1680,9 @@ def commons_scene_photos(item, want):
                 who = clean((meta_.get("Artist") or {}).get("value", ""))[:40]
                 out.append((ii.get("thumburl") or ii.get("url"), "Wikimedia Commons%s (%s)" % (" / " + who if who else "", lic)))
                 if len(out) >= want * 3:
+                    print("   Commons stock: %d candidates for '%s'" % (len(out), q))
                     return out
+            print("   Commons stock: query '%s' -> %d pages, %d usable so far" % (q, len(pages), len(out)))
         except Exception as e:
             print("Commons scene search failed:", str(e)[:80])
     return out
@@ -1680,6 +1722,9 @@ def add_scene_photos(item, need):
 
 def gemini_image(prompt, key):
     """One abstract background from a Gemini image model. Returns a PIL image or None."""
+    if _GEM.get("down") or _GEM.get("img_down"):
+        return None
+    slow = 0
     names = []
     try:
         r = requests.get(GEMINI_URL + "/models", params={"key": key, "pageSize": 200}, timeout=30)
@@ -1693,7 +1738,7 @@ def gemini_image(prompt, key):
     for model in names:
         for cfg in ({"responseModalities": ["IMAGE"], "imageConfig": {"aspectRatio": "1:1"}}, {"responseModalities": ["TEXT", "IMAGE"]}):
             try:
-                r = requests.post("%s/models/%s:generateContent" % (GEMINI_URL, model), params={"key": key}, timeout=120,
+                r = requests.post("%s/models/%s:generateContent" % (GEMINI_URL, model), params={"key": key}, timeout=75,
                                   json={"contents": [{"parts": [{"text": prompt}]}], "generationConfig": cfg})
                 if r.status_code >= 400:
                     continue
@@ -1703,6 +1748,10 @@ def gemini_image(prompt, key):
                         return Image.open(io.BytesIO(base64.b64decode(d["data"]))).convert("RGB")
             except Exception as e:
                 print("Gemini image failed:", model, str(e)[:80])
+                slow += 1
+                if slow >= 2:      # the image service is not answering: stop here, do not wait for every model
+                    _GEM["img_down"] = True
+                    return None
     return None
 
 
