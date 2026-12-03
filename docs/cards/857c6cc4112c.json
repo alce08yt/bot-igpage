@@ -1,0 +1,91 @@
+{
+ "id": "857c6cc4112c",
+ "issue": "004",
+ "date": "2026-12-03",
+ "source": "EDMTunes",
+ "article": "https://www.edmtunes.com/2026/12/03/above-beyond-to-release-dreamstate-socal-anjunabeats-classics-set-on-youtube-this-friday/",
+ "published_date": "2026-12-03 05:03:53+00:00",
+ "slides": [
+  {
+   "kind": "headline",
+   "text": {
+    "headline": "Above & Beyond release Dreamstate SoCal Classics set on YouTube",
+    "subtitle": "The trio will upload their Dreamstate SoCal 2026 Anjunabeats Classics performance to YouTube on Friday, Dec 4 at 9 PM PST."
+   },
+   "image": {
+    "type": "photo",
+    "photo_url": "https://cdn-images.dzcdn.net/images/artist/a159a05bd05255371563fb0ecdbe2016/1000x1000-000000-80-0-0.jpg",
+    "credit": "Photo: Deezer"
+   },
+   "layout": "headline big at the bottom, tag NEWS above it, photo darkened behind if there is one",
+   "slide": 1
+  },
+  {
+   "kind": "summary",
+   "text": [
+    "Above & Beyond will upload their Dreamstate SoCal 2026 Anjunabeats Classics set to YouTube on Friday, Dec 4 at 9 PM PST.",
+    "The set originally played on the Dream stage on Nov 21, featuring early-catalogue tracks from Smith & Pledger and Nitrous Oxide.",
+    "The performance avoided recent releases, focusing on golden-era trance tracks that shaped Anjunabeats.",
+    "Fans see it as a nostalgic reminder of the label’s early-2000s roots."
+   ],
+   "image": {
+    "type": "photo",
+    "photo_url": "https://cdn-images.dzcdn.net/images/artist/eb44d53a34dc6992133c071e26c0e33d/1000x1000-000000-80-0-0.jpg",
+    "credit": "Photo: Deezer",
+    "article": "https://www.edmtunes.com/2026/12/03/above-beyond-to-release-dreamstate-socal-anjunabeats-classics-set-on-youtube-this-friday/",
+    "zoom": 1.0
+   },
+   "layout": "photo background, text panel at the bottom: tag THE STORY, then the points with purple squares",
+   "slide": 2
+  },
+  {
+   "kind": "source_and_question",
+   "text": {
+    "source": "EDMTunes",
+    "link": "https://www.edmtunes.com/2026/12/03/above-beyond-to-release-dreamstate-socal-anjunabeats-classics-set-on-youtube-this-friday/",
+    "question": "Which early-catalogue artist’s track are you hoping to hear most, Smith & Pledger or Nitrous Oxide?"
+   },
+   "image": {
+    "type": "none",
+    "note": "full-screen question page, no photo"
+   },
+   "layout": "no photo: question centred, big faint '?' and a comment cue as fillers, source small at the bottom",
+   "slide": 3
+  }
+ ],
+ "layout": {
+  "cover": {
+   "note": "whole page headline, photo 0 darkened behind it"
+  },
+  "story": {
+   "variant": "photo background + text panel",
+   "font": 30,
+   "panel_h": 590,
+   "points": 4,
+   "sents": [
+    "Above & Beyond will upload their Dreamstate SoCal 2026 Anjunabeats Classics set to YouTube on Friday, Dec 4 at 9 PM PST.",
+    "The set originally played on the Dream stage on Nov 21, featuring early-catalogue tracks from Smith & Pledger and Nitrous Oxide.",
+    "The performance avoided recent releases, focusing on golden-era trance tracks that shaped Anjunabeats.",
+    "Fans see it as a nostalgic reminder of the label’s early-2000s roots."
+   ],
+   "empty_px": 0,
+   "empty_pct": 0.0,
+   "photo_index": 1,
+   "photo_ratio": 1.0,
+   "focus_y": 0.6,
+   "focus_x": 0.5,
+   "zoom": 1.0,
+   "focus_how": "Gemini: faces at this height"
+  },
+  "final": {
+   "note": "no photo: full-screen question in the centre, big faint '?' and a comment cue as fillers"
+  }
+ },
+ "mentions": [
+  "@aboveandbeyond",
+  "@edmtunes"
+ ],
+ "hashtags": "#trance #abovebeyond #anjunabeats #electronicmusic #dj #hrtzculture",
+ "caption": "Above & Beyond release Dreamstate SoCal Classics set on YouTube\n\nAbove & Beyond’s Dreamstate SoCal Anjunabeats Classics set will be streamed on YouTube on Dec 4 at 9 PM PST. The performance, recorded on Nov 21 at the Dream stage, highlighted early Anjunabeats tracks from Smith & Pledger and Nitrous Oxide. It revisits the label’s early-2000s sound for fans who missed the live show.\n\nWhich early-catalogue artist’s track are you hoping to hear most, Smith & Pledger or Nitrous Oxide?\n\nIn this story: @aboveandbeyond @edmtunes\n\nSource: EDMTunes - https://www.edmtunes.com/2026/12/03/above-beyond-to-release-dreamstate-socal-anjunabeats-classics-set-on-youtube-this-friday/\nPhotos: Deezer\n\nFollow @hrtz.culture for more.\n\n#trance #abovebeyond #anjunabeats #electronicmusic #dj #hrtzculture",
+ "caption_facebook": "Above & Beyond release Dreamstate SoCal Classics set on YouTube\n\nAbove & Beyond’s Dreamstate SoCal Anjunabeats Classics set will be streamed on YouTube on Dec 4 at 9 PM PST. The performance, recorded on Nov 21 at the Dream stage, highlighted early Anjunabeats tracks from Smith & Pledger and Nitrous Oxide. It revisits the label’s early-2000s sound for fans who missed the live show.\n\nWhich early-catalogue artist’s track are you hoping to hear most, Smith & Pledger or Nitrous Oxide?\n\nIn this story: Above & Beyond, EDMTunes\n\nSource: EDMTunes - https://www.edmtunes.com/2026/12/03/above-beyond-to-release-dreamstate-socal-anjunabeats-classics-set-on-youtube-this-friday/\nPhotos: Deezer\n\nFollow HRTZ CULTURE for more.\n\n#trance #abovebeyond #anjunabeats"
+}
