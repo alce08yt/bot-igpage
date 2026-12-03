@@ -143,6 +143,7 @@ def gemini_post(params=None, timeout=40, json=None):
         raise RuntimeError("Gemini switched off for this run (no model answered)")
     dead = _GEM.setdefault("dead", set())
     if not _GEM["model"]:
+        print("Gemini key:", ("set (%d characters)" % len(key)) if key else "EMPTY: the secret GEMINI_API_KEY is missing or not passed in the workflow env")
         order = [CFG.get("modello_gemini")]
         try:
             order += gemini_models(key) + ["gemini-flash-latest"]
@@ -165,7 +166,11 @@ def gemini_post(params=None, timeout=40, json=None):
                 _GEM["model"] = model
                 print("Gemini model in use:", model)
                 break
-            print("Gemini model not available (%d): %s" % (r.status_code, model))
+            try:
+                why = (r.json().get("error") or {}).get("message", "")[:140]
+            except Exception:
+                why = r.text[:140]
+            print("Gemini model not available (%d): %s | %s" % (r.status_code, model, why))
             dead.add(model)
         if not _GEM["model"]:
             _GEM["down"] = True
@@ -194,6 +199,105 @@ def gemini_post(params=None, timeout=40, json=None):
     if last is not None:
         return last
     raise RuntimeError("Gemini not answering")
+
+
+# ---------------------------------------------------------------- text AI: Groq (free) first, Gemini as second choice
+GROQ_URL = "https://api.groq.com/openai/v1"
+GROQ_PREFERRED = ["llama-3.3-70b-versatile", "openai/gpt-oss-120b", "meta-llama/llama-4-scout-17b-16e-instruct", "openai/gpt-oss-20b", "qwen/qwen3-32b"]
+_GQ = {"model": None, "down": False, "dead": set()}
+
+
+def groq_key():
+    return os.environ.get("GROQ_API_KEY", "").strip()
+
+
+def llm_ready():
+    """True if at least one text AI is configured (secret GROQ_API_KEY and / or GEMINI_API_KEY)."""
+    return bool(groq_key() or os.environ.get("GEMINI_API_KEY", "").strip())
+
+
+def groq_models(key):
+    r = requests.get(GROQ_URL + "/models", headers={"Authorization": "Bearer " + key}, timeout=20)
+    r.raise_for_status()
+    ids = [m.get("id", "") for m in r.json().get("data", []) if m.get("active", True)]
+    bad = re.compile(r"whisper|guard|tts|playai|orpheus|embed|distil|safeguard", re.I)
+    ok = [i for i in ids if i and not bad.search(i)]
+    order = [CFG.get("modello_groq")] + [m for m in GROQ_PREFERRED if m in ok] + [i for i in ok if re.search(r"70b|120b|scout|maverick|32b", i)] + ok
+    out = []
+    for m in order:
+        if m and m not in out and m not in _GQ["dead"]:
+            out.append(m)
+    return out[:4]
+
+
+def groq_json(prompt, timeout=45, temperature=0, system=None):
+    """One answer in JSON from Groq. Raises on failure; after repeated failures Groq is switched off for the rest of the run."""
+    key = groq_key()
+    if not key or _GQ["down"]:
+        raise RuntimeError("Groq not available")
+    models = [_GQ["model"]] if _GQ["model"] else groq_models(key)
+    last = None
+    for model in models:
+        for attempt in range(2):
+            try:
+                r = requests.post(GROQ_URL + "/chat/completions", headers={"Authorization": "Bearer " + key}, timeout=timeout,
+                                  json={"model": model, "temperature": temperature, "response_format": {"type": "json_object"},
+                                        "messages": [{"role": "system", "content": (system or "You are a careful news editor.") + " Answer with one valid JSON object and nothing else."},
+                                                     {"role": "user", "content": prompt}]})
+            except requests.exceptions.RequestException as e:
+                last = "%s" % type(e).__name__
+                break
+            if r.status_code == 429:
+                time.sleep(6 * (attempt + 1))
+                last = "429 rate limit"
+                continue
+            if r.status_code >= 400:
+                try:
+                    last = "%d %s" % (r.status_code, (r.json().get("error") or {}).get("message", "")[:110])
+                except Exception:
+                    last = str(r.status_code)
+                if r.status_code in (400, 404):
+                    _GQ["dead"].add(model)
+                break
+            try:
+                out = json.loads(r.json()["choices"][0]["message"]["content"])
+            except Exception as e:
+                last = "bad JSON (%s)" % type(e).__name__
+                break
+            if _GQ["model"] != model:
+                _GQ["model"] = model
+                print("Groq model in use:", model)
+            _GQ["fails"] = 0
+            return out
+        print("Groq model not usable: %s | %s" % (model, last))
+    if str(last).startswith("429"):      # per-minute limit of the free plan: only this call goes to the next AI, Groq is asked again next time
+        raise RuntimeError("Groq busy (rate limit)")
+    _GQ["fails"] = _GQ.get("fails", 0) + 1
+    if _GQ["fails"] >= 3 or not _GQ["model"]:
+        _GQ["down"] = True
+        print("Groq: switched off for this run |", last)
+    raise RuntimeError("Groq failed: %s" % last)
+
+
+def llm_json(prompt, timeout=60, temperature=0, system=None):
+    """Text AI call used by the editor, the fact-checker and the name finders. Order: Groq, then Gemini. Returns (dict, engine name)."""
+    errs = []
+    if groq_key() and not _GQ["down"]:
+        try:
+            return groq_json(prompt, min(timeout, 50), temperature, system), "Groq"
+        except Exception as e:
+            errs.append(str(e)[:70])
+    gkey = os.environ.get("GEMINI_API_KEY", "").strip()
+    if gkey and not _GEM.get("down"):
+        try:
+            r = gemini_post(params={"key": gkey}, timeout=min(timeout, 45),
+                            json={"contents": [{"parts": [{"text": ((system + "\n\n") if system else "") + prompt}]}],
+                                  "generationConfig": {"responseMimeType": "application/json", "temperature": temperature}})
+            r.raise_for_status()
+            return json.loads(r.json()["candidates"][0]["content"]["parts"][0]["text"]), "Gemini"
+        except Exception as e:
+            errs.append(str(e)[:70])
+    raise RuntimeError(" | ".join(errs) or "no text AI configured")
 
 
 # ---------------------------------------------------------------- reading feeds
@@ -513,6 +617,20 @@ def fetch_page(url):
     return ""
 
 
+def drop_title_echo(text, title):
+    """Page headers often come as 'Music <the title cut short>' before the real text: remove the sentences that just repeat the headline."""
+    tt = set(norm_txt(title).split())
+    if not tt or not text:
+        return text
+    keep = []
+    for sent in re.split(r"(?<=[.!?])\s+(?=[A-Z\u2018\u201c])", text):
+        toks = norm_txt(sent).split()
+        if toks and len(toks) >= 4 and sum(1 for w in toks if w in tt) / len(toks) >= 0.7:
+            continue
+        keep.append(sent)
+    return " ".join(keep).strip()
+
+
 def enrich(item):
     """Adds item['imgs'] (list of PIL photos, best first), item['img'] (the first one or None), item['paras'], item['quotes']
     and a longer summary taken from the article page (with credit)."""
@@ -528,12 +646,13 @@ def enrich(item):
     item["imgs"], item["img_urls"] = download_photos(cand)
     item["img"] = item["imgs"][0] if item["imgs"] else None
     if page:
-        desc = strip_css(clean(meta(page, "og:description", "description")))
+        desc = drop_title_echo(strip_css(clean(meta(page, "og:description", "description"))), item["titolo"])
         if "<p" in page.lower():
             paras = [clean(p) for p in re.findall(r"<p[^>]*>(.*?)</p>", page, re.S | re.I)]
         else:   # reader (markdown) text
             paras = [clean(re.sub(r"\[([^\]]*)\]\([^)]*\)", r"\1", l)) for l in page.splitlines() if not l.lstrip().startswith(("!", "#", "[", "Title:", "URL"))]
         paras = [strip_css(p) for p in paras]   # drop website code inside article paragraphs
+        paras = [drop_title_echo(p, item["titolo"]) for p in paras]
         paras = [p for p in paras if len(p) > 70 and not is_css(p) and not re.search(r"cookie|subscribe|newsletter|all rights reserved", p, re.I)]
         item["paras"] = paras[:25]
         item["testo"] = " ".join(paras[:14])[:7000]   # longer text for the journalist step
@@ -574,8 +693,7 @@ def off_scene(text, source=""):
 def gemini_review(item):
     """Second, independent check of the finished piece against the article: right genre? every claim supported?
     Returns (ok, problem). Without key or on error: (True, '')."""
-    key = os.environ.get("GEMINI_API_KEY", "").strip()
-    if not key or not item.get("ai"):
+    if not llm_ready() or not item.get("ai"):
         return True, ""
     try:
         piece = {"headline": item.get("h"), "points": item.get("pts"), "detail": item.get("detail"),
@@ -587,31 +705,47 @@ def gemini_review(item):
                   "supported = true only if every claim in the PIECE is stated in the SOURCE TEXT and nothing contradicts it (names, dates, titles, numbers, genres). "
                   'Return JSON only: {"scene_ok": true|false, "supported": true|false, "problem": "max 15 words, empty if none"}\n\n'
                   "SOURCE TEXT: " + (item.get("testo") or item.get("riassunto") or "")[:6000] + "\n\nPIECE: " + json.dumps(piece, ensure_ascii=False))
-        model = CFG.get("modello_gemini", "gemini-2.5-flash")
-        r = gemini_post(
-                          params={"key": key}, timeout=60,
-                          json={"contents": [{"parts": [{"text": prompt}]}],
-                                "generationConfig": {"responseMimeType": "application/json", "temperature": 0}})
-        r.raise_for_status()
-        out = json.loads(r.json()["candidates"][0]["content"]["parts"][0]["text"])
+        out, _engine = llm_json(prompt, timeout=60, temperature=0, system="You are the fact-checker of a news magazine. You are strict: anything not stated in the source text is unsupported.")
         ok = bool(out.get("scene_ok", True)) and bool(out.get("supported", True))
         return ok, str(out.get("problem", ""))[:120]
     except Exception as e:
-        print("Gemini review failed, skipped:", str(e)[:80])
+        print("AI fact-check failed, skipped:", str(e)[:80])
         return True, ""
+
+
+EDITOR_SYSTEM = (
+    "You are the senior news editor of HRTZ CULTURE, an independent magazine on hard house, hard dance and trance with the standards of "
+    "Resident Advisor, Mixmag and Pitchfork: you verify every claim against the source, you write tight, specific, neutral news copy, "
+    "and you would rather skip a story than publish something you cannot support. You never invent anything."
+)
+
+EDITOR_GUIDE = (
+    "HOW TO WRITE IT (house style). "
+    "HEADLINE: present tense, active verb, the news first (who does what), concrete nouns, under 75 characters; no colon-teasers, no questions, no 'You won't believe'. "
+    "POINTS: write 3 or 4 sentences in this order: (1) what happened, with who, what and when or where; (2) the most useful concrete detail (format, label, date, line-up, place, ticketing); "
+    "(3) a second detail or the context that the source itself gives; (4) only if the source says it, why it matters for the scene. One idea per sentence, 12 to 24 words, varied openings, "
+    "first mention of a person with the full name, then surname only. Keep dates, numbers, titles and names exactly as in the source. Use 'said' for quotes, not 'revealed' or 'stated'. "
+    "No praise or opinion of your own, no adjectives like massive, huge, incredible, legendary, iconic unless inside a real quote. "
+    "CAPTION: 2 or 3 sentences that add a different angle from the carousel (for example the date and place, or the context), not a copy of the headline. "
+    "QUESTION: about this news, with the real names in it, giving people a side to take. "
+    "CHECK BEFORE ANSWERING: is every name, date, number and title in the source? is there any hype word? does the headline say the same as the first point? Fix it, then answer. "
+    "EXAMPLE of the standard (invented names, never reuse any word of it): source says 'Lena Voss will release the four-track EP Night Shift on Rhythm Works on 12 March, with a limited vinyl run of 500 copies.' "
+    '-> headline "Lena Voss returns to Rhythm Works with the EP Night Shift"; points ["Lena Voss releases the four-track EP Night Shift on Rhythm Works on 12 March.", '
+    '"A vinyl edition is limited to 500 copies."]; question "Night Shift or her last EP: which Lena Voss release holds up better?". '
+)
 
 
 def journalist_ai(item):
     """Optional: Gemini rewrites the piece (needs the secret GEMINI_API_KEY). Returns dict or None."""
-    key = os.environ.get("GEMINI_API_KEY", "").strip()
     text = (item.get("testo") or item.get("riassunto") or "").strip()
-    if not key or len(text) < 200:
+    if not llm_ready() or len(text) < 200:
         return None
     prompt = (
         "You are the editor and art director of HRTZ CULTURE, a contemporary Instagram news magazine about hard house and trance. "
         "Write one news carousel in a modern editorial style: sharp headline, quick clear summary, quote in evidence. "
         "Write it in your own words: never copy sentences from the source, except real quotes. "
         "Use ONLY facts present in the source text: never invent names, dates, places, track titles, numbers, quotes or attributions. "
+        + EDITOR_GUIDE +
         "Write like an editor at Mixmag, Resident Advisor or Pitchfork: precise, restrained, informative, third person, news tense, specific nouns and verbs, "
         "short clear sentences. NEVER use hype or filler: no exclamation marks, no emojis, no hashtags, no questions to the reader inside the caption, no second-person pitch, "
         "no clichés such as dive into, buckle up, get ready, unleash, electrifying, game-changer, epic, banger, sonic journey, stay tuned, a testament to, whether you. "
@@ -623,23 +757,21 @@ def journalist_ai(item):
         '"points" (2 to 4 short sentences, each max 130 chars: what happened, who is involved, why it matters for the scene), '
         '"quotes" (0 to 2 objects {"text","who"}: "text" copied WORD FOR WORD from the source text, 45 to 220 chars; "who" = the person who said it, named in the text. If there is no real quote with a named speaker, return an empty list), '
         '"detail" (ONE useful extra detail, a checked curiosity or a short explanation of how the news ties to the scene, max 160 chars, taken from the source text. Empty string if the summary already says everything or the source has nothing more), '
-        '"question" (one simple question for the audience, max 90 chars, no emoji), '
+        '"question" (the engagement question shown on the last slide and under the caption. It must be about THIS news and name its main artist, event, track or label exactly as written in the text. '
+        'Make it easy to answer in one line and give people a side to take: a choice between two real options from the text, a pick (favourite, first track, which day or stage), or a clear opinion on the move. '
+        'Prefer "this or that" or "which" questions to yes/no questions. Never generic. Never invent names. Plain words, max 95 chars, ends with a question mark, no emoji), '
+        '"cue" (the call to action under the question, exactly one of: "COMMENT BELOW", "VOTE IN THE COMMENTS", "TAG YOUR CREW"; use TAG YOUR CREW only for events, festivals and tours), '
         '"caption" (2 to 3 factual sentences for the Instagram caption, max 380 chars: what happened, who, when or where, and the one detail that matters; it must add to the carousel, not repeat the headline). '
         "Return {\"skip\": true} if the news is not really about hard house, hard dance, hardstyle, trance, psytrance, techno or the electronic dance scene, or it is too thin to verify. A word like 'trance' in a song title does NOT make it a trance story: a rap, hip-hop, pop or rock release is not our scene. Never state the genre of a track unless the text says it.\n\n"
         "TITLE: " + item["titolo"] + "\nSOURCE: " + item.get("fonte", "") + "\nTEXT: " + text[:6000])
-    model = CFG.get("modello_gemini", "gemini-2.5-flash")
     try:
-        r = gemini_post(
-                          params={"key": key}, timeout=60,
-                          json={"contents": [{"parts": [{"text": prompt}]}],
-                                "generationConfig": {"responseMimeType": "application/json", "temperature": 0.3}})
-        r.raise_for_status()
-        out = json.loads(r.json()["candidates"][0]["content"]["parts"][0]["text"])
+        out, engine = llm_json(prompt, timeout=60, temperature=0.3, system=EDITOR_SYSTEM)
+        item["ai_engine"] = engine
         if out.get("skip") or not out.get("headline") or len(out.get("points") or []) < 2:
             return {"skip": True} if out.get("skip") else None
         return out
     except Exception as e:
-        print("Gemini journalist failed, using the simple editor:", e)
+        print("AI editor failed, using the simple editor:", e)
         return None
 
 
@@ -669,7 +801,10 @@ def journalist(item):
         det = (ai.get("detail") or "").strip()
         item["detail"] = det if det and grounded(det, src) and det.lower()[:30] not in " ".join(pts).lower() else ""
         qn = (ai.get("question") or "").strip()
-        item["question"] = qn if 8 <= len(qn) <= 110 and qn.endswith("?") else ""
+        names_ok = all(norm_txt(w) in src or norm_txt(w) in norm_txt(item["titolo"]) for w in re.findall(r"(?<![.!?] )(?<!^)\b[A-Z][\w\u00c0-\u00ff'\u2019-]{2,}", qn))
+        item["question"] = qn if 12 <= len(qn) <= 105 and qn.endswith("?") and names_ok and not re.search(r"[!\U0001F300-\U0001FAFF]", qn) else ""
+        cue = (ai.get("cue") or "").strip().upper()
+        item["cue"] = cue if cue in CUES else ""
         item["cap"] = (ai.get("caption") or "").strip()
         item["ai"] = True
     else:
@@ -692,7 +827,9 @@ def journalist(item):
         item["cap"] = ""
     item["quotes"] = [q for q in item.get("quotes", []) if q.get("who")]   # never a quote without who said it
     if not item["question"]:
-        item["question"] = QUESTIONS.get(kind_of(item), QUESTIONS["News"])
+        item["question"] = engagement_question(item)
+    if item.get("cue") not in CUES:
+        item["cue"] = "TAG YOUR CREW" if kind_of(item) == "Event" else "COMMENT BELOW"
     return item
 
 
@@ -944,12 +1081,37 @@ def grounded(text, src_norm):
     return not words or sum(w in src_words for w in words) / len(words) >= 0.6
 
 
+CUES = ("COMMENT BELOW", "VOTE IN THE COMMENTS", "TAG YOUR CREW")
 QUESTIONS = {"New music": "Have you heard it yet? Tell us your favourite moment.",
              "Event": "Are you going? Tag who you are going with.",
-             "Label news": "Good move? Tell us what you think.",
-             "Interview": "What would you ask them? Drop it below.",
+             "Label news": "{x}: good move? Tell us what you think.",
+             "Interview": "What would you ask {x}? Drop it below.",
              "Story": "Did you know this? Tell us your favourite classic.",
-             "News": "What do you make of this? Tell us below."}
+             "News": "What do you make of the news from {x}? Tell us below."}
+QUESTIONS_PLAIN = {"New music": "Have you heard it yet? Tell us your favourite moment.",
+                   "Event": "Are you going? Tag who you are going with.",
+                   "Label news": "Good move? Tell us what you think.",
+                   "Interview": "What would you ask them? Drop it below.",
+                   "Story": "Did you know this? Tell us your favourite classic.",
+                   "News": "What do you make of this? Tell us below."}
+
+
+def engagement_question(item):
+    """Question for the last slide when Gemini did not write one: the same templates, with the main name of THIS news in it."""
+    kind = kind_of(item)
+    name = ""
+    for n, k in (item.get("entities") or []):
+        if k in ("artist", "festival", "label", "group", "event"):
+            name = n
+            break
+    if not name:
+        for n in regex_subjects(item):
+            if len(n) >= 4:
+                name = n
+                break
+    name = re.sub(r"[\u2019']s$", "", (name or "").strip())
+    q = QUESTIONS[kind].format(x=name) if name and "{x}" in QUESTIONS[kind] else QUESTIONS_PLAIN[kind]
+    return q if len(q) <= 105 else QUESTIONS_PLAIN[kind]
 
 
 CSS_MARKS = ("{", "}", "@media", "px;", ";}")
@@ -1180,7 +1342,7 @@ def slide_final(item, issue, n, tot, idx):
         y += lh
     # filler 2: comment cue under the question (small purple square, line of text, little arrow pointing down)
     y += 26
-    cue = "COMMENT BELOW"
+    cue = item.get("cue") if item.get("cue") in CUES else "COMMENT BELOW"
     fc = font(24, True)
     cw = int(d.textlength(cue, font=fc))
     cx = (S - cw) // 2
@@ -1420,25 +1582,18 @@ def regex_subjects(item):
 
 def subject_names(item):
     """Who or what the news is about (artists first, then places/festivals/labels). Gemini if available, otherwise the title."""
-    key = os.environ.get("GEMINI_API_KEY", "").strip()
     text = ((item.get("titolo") or "") + ". " + (item.get("testo") or item.get("riassunto") or ""))[:2500]
-    if key:
+    if llm_ready():
         try:
             prompt = ("From this news text list the 1 to 3 main subjects that a photo could show: DJs/artists/groups first, then festivals, clubs or labels. "
                       "Use the exact names as written in the text, never invent. "
                       'Return JSON only: {"subjects": ["name", ...]}\n\n' + text)
-            model = CFG.get("modello_gemini", "gemini-2.5-flash")
-            r = gemini_post(
-                              params={"key": key}, timeout=30,
-                              json={"contents": [{"parts": [{"text": prompt}]}],
-                                    "generationConfig": {"responseMimeType": "application/json", "temperature": 0}})
-            r.raise_for_status()
-            subs = json.loads(r.json()["candidates"][0]["content"]["parts"][0]["text"]).get("subjects") or []
+            subs = llm_json(prompt, timeout=40, temperature=0)[0].get("subjects") or []
             subs = [s.strip() for s in subs if isinstance(s, str) and 2 < len(s.strip()) < 60][:3]
             if subs:
                 return subs
         except Exception as e:
-            print("Gemini subjects failed, using the title:", e)
+            print("AI subjects failed, using the title:", e)
     return regex_subjects(item)
 
 SCENE_RX = re.compile(r"\b(dj|djs|disc jockey|electronic|electro|techno|trance|house|hardstyle|hardcore|dance|edm|rave|club|nightclub|festival|record label|drum and bass|dnb)\b", re.I)
@@ -1659,6 +1814,7 @@ def commons_scene_photos(item, want):
     queries = list(COMMONS_SCENE)
     rnd.shuffle(queries)
     out = []
+    why = {}
     for q in queries[:3]:
         try:
             r = requests.get("https://commons.wikimedia.org/w/api.php", headers=WIKI_UA, timeout=25, params={
@@ -1672,17 +1828,20 @@ def commons_scene_photos(item, want):
                 lic = (meta_.get("LicenseShortName") or {}).get("value", "")
                 title = norm_name(p.get("title", ""))
                 if not re.search(r"\.(jpe?g)$", ii.get("url", ""), re.I) or re.search(r"logo|poster|flyer|map|cover|album|portrait|interview|diagram|screenshot", title):
+                    why["type/title"] = why.get("type/title", 0) + 1
                     continue
                 if ii.get("width", 0) < 1600 or ii.get("height", 0) < 900:
+                    why["too small"] = why.get("too small", 0) + 1
                     continue
                 if not (re.match(r"(CC0|Public domain|PD)", lic, re.I) or (re.match(r"CC BY", lic, re.I) and "SA" not in lic.upper())):
+                    why["licence " + (lic or "none")[:14]] = why.get("licence " + (lic or "none")[:14], 0) + 1
                     continue
                 who = clean((meta_.get("Artist") or {}).get("value", ""))[:40]
                 out.append((ii.get("thumburl") or ii.get("url"), "Wikimedia Commons%s (%s)" % (" / " + who if who else "", lic)))
                 if len(out) >= want * 3:
                     print("   Commons stock: %d candidates for '%s'" % (len(out), q))
                     return out
-            print("   Commons stock: query '%s' -> %d pages, %d usable so far" % (q, len(pages), len(out)))
+            print("   Commons stock: query '%s' -> %d pages, %d usable so far | rejected: %s" % (q, len(pages), len(out), dict(sorted(why.items(), key=lambda kv: -kv[1])[:4])))
         except Exception as e:
             print("Commons scene search failed:", str(e)[:80])
     return out
@@ -1827,21 +1986,17 @@ def mention_entities(item):
     text = ((item.get("titolo") or "") + ". " + (item.get("testo") or item.get("riassunto") or ""))[:5000]
     nt = norm_name(text)
     ents = []
-    key = os.environ.get("GEMINI_API_KEY", "").strip()
-    if key:
+    if llm_ready():
         try:
             prompt = ("List every named artist, group, record label, festival or club mentioned in this news text that could have an Instagram account "
                       "(max 6, most important first). Use the exact spelling used in the text, never add names that are not in it. "
                       'Return JSON only: {"entities": [{"name": "...", "kind": "artist|label|festival|venue"}]}\n\n' + text)
-            r = gemini_post(params={"key": key}, timeout=40, json={"contents": [{"parts": [{"text": prompt}]}],
-                                                                  "generationConfig": {"responseMimeType": "application/json", "temperature": 0}})
-            r.raise_for_status()
-            for e in json.loads(r.json()["candidates"][0]["content"]["parts"][0]["text"]).get("entities", [])[:6]:
+            for e in llm_json(prompt, timeout=40, temperature=0)[0].get("entities", [])[:6]:
                 n = (e.get("name") or "").strip()
                 if 2 < len(n) < 60 and norm_name(n) and norm_name(n) in nt:
                     ents.append((n, e.get("kind", "artist")))
         except Exception as e:
-            print("Gemini entities failed, using the title:", str(e)[:80])
+            print("AI entities failed, using the title:", str(e)[:80])
     if not ents:
         ents = [(n, "artist") for n in regex_subjects(item)]
     return ents
@@ -1950,7 +2105,7 @@ def resolve_mentions(item):
 
 def hashtags_for(item):
     """6 to 8 relevant hashtags: the genres the news is about, the main names, the scene, the page. Not a wall of generic tags."""
-    t = ((item.get("titolo") or "") + " " + (item.get("testo") or item.get("riassunto") or "")).lower()
+    t = ((item.get("titolo") or "") + " " + (item.get("riassunto") or "")).lower()   # not the whole page: menus and related links give false genres
     tags = []
     for rx, tg in ((r"hard ?house", "hardhouse"), (r"hard ?dance", "harddance"), (r"hardstyle", "hardstyle"), (r"hardcore|gabber", "hardcore"),
                    (r"psy-?trance", "psytrance"), (r"uplifting", "upliftingtrance"), (r"hard ?techno", "hardtechno"), (r"\btechno\b", "techno"),
@@ -1960,7 +2115,7 @@ def hashtags_for(item):
     tags = tags[:3] or ["electronicmusic"]
     names = []
     for n, kind in (item.get("entities") or [])[:3]:
-        tg = re.sub(r"[^a-z0-9]", "", norm_name(n))
+        tg = re.sub(r"[^a-z0-9]", "", norm_name(re.sub(r"[\u2019']s$", "", n.strip())))
         if 4 <= len(tg) <= 24 and tg not in names and kind in ("artist", "festival", "label", "group"):
             names.append(tg)
     out = tags + names[:2] + ["electronicmusic", "dj", "hrtzculture"]
@@ -1990,6 +2145,8 @@ def caption(item, platform="ig"):
         body = riass if len(riass) <= 450 else riass[:450].rsplit(" ", 1)[0] + "…"
     if body:
         c += body + "\n\n"
+    if item.get("question"):
+        c += item["question"] + "\n\n"    # the same question as the last slide: comments are the strongest signal for reach
     if item.get("mentions"):
         if platform == "fb":   # Instagram handles do not tag anyone on Facebook: use the names
             names = item.get("mention_names") or []
@@ -2056,7 +2213,7 @@ def post(item, history):
             history.append(dict(id=item["id"], titolo=item["titolo"], data=dt.date.today().isoformat(), pubblicato=False, scartata=True))
             json.dump(history, open(HIST_PATH, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
         return False
-    print("Editor:", "Gemini" if item.get("ai") else "simple (Gemini not used or failed, see lines above)", "| headline:", item.get("h"))
+    print("Editor:", (item.get("ai_engine") or "AI") if item.get("ai") else "simple (no AI answered, see lines above)", "| headline:", item.get("h"))
     print("Photo:", "found %dx%d" % item["img"].size if item["img"] else "none (text-only cover)",
           "| text length:", len(item["riassunto"]))
     issue = "%03d" % (len(history) + 1)
