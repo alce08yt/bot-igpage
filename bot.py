@@ -1236,16 +1236,30 @@ def make_slides(item, issue):
 
 
 # ---------------------------------------------------------------- Instagram
+def ig_token():
+    """Instagram token: IG_ACCESS_TOKEN if you set one, otherwise the same Page token used for Facebook (FB_PAGE_ACCESS_TOKEN)."""
+    return (os.environ.get("IG_ACCESS_TOKEN", "").strip() or os.environ.get("FB_PAGE_ACCESS_TOKEN", "").strip())
+
+
+def graph_error(r):
+    try:
+        e = r.json().get("error", {})
+        return "%s (code %s, sub %s)" % (e.get("message", r.text[:200]), e.get("code"), e.get("error_subcode"))
+    except Exception:
+        return r.text[:200]
+
+
 def ig(path, **data):
-    uid, tok = os.environ["IG_USER_ID"], os.environ["IG_ACCESS_TOKEN"]
+    uid, tok = os.environ["IG_USER_ID"].strip(), ig_token()
     r = requests.post(f"https://graph.facebook.com/v21.0/{uid}/{path}",
                       data=dict(access_token=tok, **data), timeout=60)
-    r.raise_for_status()
+    if r.status_code >= 400:
+        raise RuntimeError("Instagram %s failed: %s" % (path, graph_error(r)))
     return r.json()["id"]
 
 
 def wait_ready(cid):
-    tok = os.environ["IG_ACCESS_TOKEN"]
+    tok = ig_token()
     for _ in range(20):
         s = requests.get(f"https://graph.facebook.com/v21.0/{cid}",
                          params=dict(fields="status_code", access_token=tok), timeout=30).json()
@@ -2036,6 +2050,8 @@ def post(item, history):
     else:
         print("Facebook text (test mode, preview):\n" + caption(item, "fb") + "\n------------")
         print("Facebook:", "ready" if facebook_ready() else "secrets FB_PAGE_ID / FB_PAGE_ACCESS_TOKEN not set yet")
+        print("Instagram:", "ready (token: %s)" % ("IG_ACCESS_TOKEN" if os.environ.get("IG_ACCESS_TOKEN", "").strip() else "same as Facebook page")
+              if os.environ.get("IG_USER_ID", "").strip() and ig_token() else "IG_USER_ID or token not set yet")
         print("Test mode: nothing published (config.json -> pubblica: false). Images in", OUT_DIR)
     history.append(entry)
     json.dump(history, open(HIST_PATH, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
