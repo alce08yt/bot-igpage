@@ -101,15 +101,18 @@ def gemini_models(key):
     return [n for _, n in sorted(found, reverse=True)]
 
 
-def gemini_post(params=None, timeout=60, json=None):
+def gemini_post(params=None, timeout=45, json=None):
     """One place for every Gemini call: finds a working model (config model first, then the newest flash the key can use,
-    then the 'gemini-flash-latest' alias) and retries without 'temperature' if the new model refuses it."""
+    then the 'gemini-flash-latest' alias), retries without 'temperature' if the new model refuses it, and moves on to the
+    next model when one is retired (404), overloaded (429/5xx) or too slow (timeout). A model that failed is not asked again
+    for the rest of the run, so a broken model costs time only once."""
     key = (params or {}).get("key", "")
+    dead = _GEM.setdefault("dead", set())
     tried = []
     order = [CFG.get("modello_gemini")] if not _GEM["model"] else [_GEM["model"]]
     last = None
-    for attempt in range(8):
-        cand = [m for m in order if m and m not in tried]
+    for attempt in range(12):
+        cand = [m for m in order if m and m not in tried and m not in dead]
         if not cand:
             if "listed" not in tried:
                 tried.append("listed")
@@ -122,19 +125,26 @@ def gemini_post(params=None, timeout=60, json=None):
             break
         model = cand[0]
         tried.append(model)
-        r = requests.post("%s/models/%s:generateContent" % (GEMINI_URL, model), params=params, timeout=timeout, json=json)
-        if r.status_code == 400 and json and "temperature" in json.get("generationConfig", {}):
-            cfg = dict(json["generationConfig"])
-            cfg.pop("temperature", None)
-            r = requests.post("%s/models/%s:generateContent" % (GEMINI_URL, model), params=params, timeout=timeout,
-                              json=dict(json, generationConfig=cfg))
-        for wait in (4, 10):   # temporary overload (429 / 5xx): wait and ask the same model again
-            if r.status_code not in (429, 500, 502, 503, 504):
-                break
-            time.sleep(wait)
-            r = requests.post("%s/models/%s:generateContent" % (GEMINI_URL, model), params=params, timeout=timeout, json=json)
+        url = "%s/models/%s:generateContent" % (GEMINI_URL, model)
+        try:
+            r = requests.post(url, params=params, timeout=timeout, json=json)
+            if r.status_code == 400 and json and "temperature" in json.get("generationConfig", {}):
+                cfg = dict(json["generationConfig"])
+                cfg.pop("temperature", None)
+                r = requests.post(url, params=params, timeout=timeout, json=dict(json, generationConfig=cfg))
+            for wait in (3, 6):   # temporary overload (429 / 5xx): wait a little and ask the same model again
+                if r.status_code not in (429, 500, 502, 503, 504):
+                    break
+                time.sleep(wait)
+                r = requests.post(url, params=params, timeout=timeout, json=json)
+        except requests.exceptions.RequestException as e:
+            print("Gemini model not answering (%s): %s" % (type(e).__name__, model))
+            dead.add(model)
+            continue
         if r.status_code == 404 or r.status_code in (429, 500, 502, 503, 504):
             print("Gemini model not available (%d): %s" % (r.status_code, model))
+            if r.status_code == 404 or model != _GEM["model"]:
+                dead.add(model)
             last = r
             continue
         if r.status_code < 400 and _GEM["model"] != model:
@@ -1476,6 +1486,36 @@ def wikipedia_photo(name):
     except Exception as e:
         print("Wikipedia search failed:", str(e)[:80])
     return []
+
+
+def find_subject_photos(item, need=4):
+    """Looks for authentic photos of the people / places named in the news, to reach `need` DIFFERENT photos in total
+    (the ones from the article stay, the new ones are added; the same picture is never used twice).
+    Order: Deezer artist picture, Wikimedia Commons (free licences), Wikipedia. Sets item['imgs'], ['img'], ['img_urls'], ['photo_credit']."""
+    have = list(item.get("imgs") or [])
+    if len(have) >= need:
+        return False
+    found = []
+    names = subject_names(item)
+    print("Photo search for:", names, "| have %d photos, need %d" % (len(have), need))
+    for name in names:
+        got = deezer_photos(name) + commons_photos(name) + (wikipedia_photo(name) if len(found) < 2 else [])
+        print("  ", name, "->", ["%s" % c.split(" ")[0] for _, c in got] or "nothing")
+        found += got
+        if len(found) >= 8:
+            break
+    if not found:
+        return False
+    cred = {u: c for u, c in found}
+    imgs, urls = download_photos([u for u, _ in found], want=need - len(have), known=have)
+    if not imgs:
+        return False
+    merge_credit(item, have, [cred.get(u, "") for u in urls])
+    item["imgs"] = have + imgs
+    item["img_urls"] = list(item.get("img_urls") or []) + urls
+    item["img"] = item["imgs"][0]
+    print("Photos added from the search: %d | credit: %s" % (len(imgs), item["photo_credit"]))
+    return True
 
 
 SCENE_QUERIES = {
