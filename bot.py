@@ -778,7 +778,7 @@ def journalist_ai(item):
         '"detail" (ONE useful extra detail, a checked curiosity or a short explanation of how the news ties to the scene, max 160 chars, taken from the source text. Empty string if the summary already says everything or the source has nothing more), '
         '"question" (the engagement question shown on the last slide and under the caption. It must be about THIS news and name its main artist, event, track or label exactly as written in the text. '
         'Make it easy to answer in one line and give people a side to take: a choice between two real options from the text, a pick (favourite, first track, which day or stage), or a clear opinion on the move. '
-        'Prefer "this or that" or "which" questions to yes/no questions. Never generic. Never invent names. Plain words, max 95 chars, ends with a question mark, no emoji), '
+        'Prefer "this or that" or "which" questions to yes/no questions. Never generic. Never invent names. Plain words, max 95 chars, ends with a question mark, no emoji. The question must NOT state any fact: only use names and titles as they appear in the text, and never say who produced, wrote, played or remixed something unless the text says exactly that. Write "prefer", never "favor"), '
         '"cue" (the call to action under the question, exactly one of: "COMMENT BELOW", "VOTE IN THE COMMENTS", "TAG YOUR CREW"; use TAG YOUR CREW only for events, festivals and tours), '
         '"caption" (2 to 3 factual sentences for the Instagram caption, max 380 chars: what happened, who, when or where, and the one detail that matters; it must add to the carousel, not repeat the headline). '
         "Return {\"skip\": true} if the news is not really about hard house, hard dance, hardstyle, trance, psytrance, techno or the electronic dance scene, or it is too thin to verify. A word like 'trance' in a song title does NOT make it a trance story: a rap, hip-hop, pop or rock release is not our scene. Never state the genre of a track unless the text says it.\n\n"
@@ -2218,7 +2218,7 @@ def post(item, history):
     if not item.get("scarta"):
         resolve_mentions(item)
     if item.get("scarta"):
-        print("Editor skipped (not about the scene):", item["titolo"][:80])
+        print("Editor skipped (not about the scene, or not a real curiosity for the 'Did you know' slot):", item["titolo"][:80])
         history.append(dict(id=item["id"], titolo=item["titolo"], data=dt.date.today().isoformat(), pubblicato=False, scartata=True))
         json.dump(history, open(HIST_PATH, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
         return False
