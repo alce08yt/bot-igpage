@@ -63,6 +63,11 @@ def ensure_fonts():
     return ok
 
 
+def page_handle():
+    """Instagram username of the page (no @). Set "handle_ig" in config.json if it differs from the page name."""
+    return (CFG.get("handle_ig") or CFG["nome_pagina"].replace(" ", "")).strip().lstrip("@").lower()
+
+
 def font(size, bold=False):
     key = (size, bold)
     if key in _FONT_CACHE:
@@ -795,6 +800,46 @@ def journalist_ai(item):
         return None
 
 
+def question_problem(qn, src, title):
+    """'' if the engagement question is usable, otherwise the reason it is not."""
+    if not qn:
+        return "empty"
+    if not (12 <= len(qn) <= 105):
+        return "length %d" % len(qn)
+    if not qn.endswith("?"):
+        return "no question mark"
+    if re.search(r"[!\U0001F300-\U0001FAFF]", qn):
+        return "emoji or exclamation"
+    bad = [w for w in re.findall(r"(?<![.!?] )(?<!^)\b[A-Z][\w\u00c0-\u00ff'\u2019-]{2,}", qn)
+           if norm_txt(w) not in src and norm_txt(w) not in norm_txt(title)]
+    if bad:
+        return "name not in the article: " + ", ".join(bad[:3])
+    return ""
+
+
+def ask_question(item, ai, src):
+    """Second, small request to the AI for the engagement question only, when the first one was not usable. Returns '' if it fails too."""
+    if not llm_ready():
+        return ""
+    try:
+        prompt = ("Write ONE engagement question for the last Instagram slide of this news. It must be about this news, use the real names or titles exactly as written below, "
+                  "and give people a side to take: a choice between two real options from the text, a pick (favourite, first track, which day or stage), or a clear opinion on the move. "
+                  "Prefer 'this or that' or 'which' questions to yes/no questions. Do not state any fact. Plain words, max 95 characters, ends with a question mark, no emoji. "
+                  'Return JSON only: {"question": "..."}\n\n'
+                  "HEADLINE: " + str(ai.get("headline") or item["titolo"]) + "\nPOINTS: " + " ".join(ai.get("points") or [])[:700] +
+                  "\nSOURCE TEXT: " + (item.get("testo") or item.get("riassunto") or "")[:2500])
+        out, _e = llm_json(prompt, timeout=40, temperature=0.5, system=EDITOR_SYSTEM)
+        qn = (out.get("question") or "").strip()
+        why = question_problem(qn, src, item["titolo"])
+        if why:
+            print("AI question (second try) rejected (%s): %s" % (why, qn[:100]))
+            return ""
+        return qn
+    except Exception as e:
+        print("AI question (second try) failed:", str(e)[:80])
+        return ""
+
+
 def journalist(item):
     """Fills item['h'] (headline), item['sub'], item['pts'] (summary), item['quotes'] (verified, with speaker),
     item['detail'], item['question'], item['cap']. Everything is checked against the article text."""
@@ -821,8 +866,11 @@ def journalist(item):
         det = (ai.get("detail") or "").strip()
         item["detail"] = det if det and grounded(det, src) and det.lower()[:30] not in " ".join(pts).lower() else ""
         qn = (ai.get("question") or "").strip()
-        names_ok = all(norm_txt(w) in src or norm_txt(w) in norm_txt(item["titolo"]) for w in re.findall(r"(?<![.!?] )(?<!^)\b[A-Z][\w\u00c0-\u00ff'\u2019-]{2,}", qn))
-        item["question"] = qn if 12 <= len(qn) <= 105 and qn.endswith("?") and names_ok and not re.search(r"[!\U0001F300-\U0001FAFF]", qn) else ""
+        why = question_problem(qn, src, item["titolo"])
+        if why:
+            print("AI question rejected (%s): %s" % (why, qn[:100]))
+            qn = ask_question(item, ai, src)
+        item["question"] = qn
         cue = (ai.get("cue") or "").strip().upper()
         item["cue"] = cue if cue in CUES else ""
         item["cap"] = (ai.get("caption") or "").strip()
@@ -936,7 +984,7 @@ def chrome(img, label, issue, n, tot):
     d.text((S - 97 - 36 - d.textlength(t, font=f), 100), t, font=f, fill=WHITE)
     d.rectangle([S - 97 - 20, 103, S - 97, 123], fill=PURPLE)
     d.rectangle([100, 948, 118, 966], fill=PURPLE)
-    d.text((97, 974), "@" + CFG["nome_pagina"].replace(" ", ".").upper(), font=f, fill=WHITE)
+    d.text((97, 974), "@" + page_handle().upper(), font=f, fill=WHITE)
     t = "PAGE // %d/%d" % (n, tot)
     d.text((S - 97 - d.textlength(t, font=f), 974), t, font=f, fill=WHITE)
     paste_logo(img)
@@ -1042,8 +1090,8 @@ def photo_page(item, idx, lay):
     if lay.get("photo_index") is not None and item.get("imgs"):
         im, url = pick(item, lay["photo_index"] % len(item["imgs"]))
     if im is not None:
-        ph = fit_photo(im, FX1 - FX0, FY1 - FY0, lay.get("focus_y", 0.3), lay.get("zoom", 1.0), lay.get("focus_x", 0.5))
-        img.paste(darken(ph, 0.45, 0.6), (FX0, FY0))
+        ph = fit_photo(im, S, S, lay.get("focus_y", 0.3), lay.get("zoom", 1.0), lay.get("focus_x", 0.5))   # full bleed: the photo goes to the edges, the purple frame sits on top
+        img.paste(darken(ph, 0.45, 0.6), (0, 0))
         info = dict(type="photo", photo_url=url, credit="Photo: " + photo_credit(item),
                     article=item.get("link_vero") or item.get("link", ""), zoom=lay.get("zoom", 1.0))
         d = ImageDraw.Draw(img)
@@ -1062,8 +1110,8 @@ def slide_cover(item, issue, tot):
     head = item.get("h") or item["titolo"]
     FX0, FY0, FX1, FY1 = 80, 76, S - 80, S - 76
     if item.get("img"):
-        ph = darken(fit_photo(item["img"], FX1 - FX0, FY1 - FY0))
-        img.paste(ph, (FX0, FY0))
+        ph = darken(fit_photo(item["img"], S, S))     # full bleed
+        img.paste(ph, (0, 0))
     d = ImageDraw.Draw(img)
     d.rectangle([78, 74, S - 78, S - 74], outline=PURPLE, width=2)
     sub = item.get("sub", "")
@@ -2156,7 +2204,7 @@ def resolve_mentions(item):
         for name, kind in ents:
             h, src = find_handle(name, kind, item.get("ig_links") or [], cache)
             print("  Tag:", name, "->", ("@" + h + " (" + src + ")") if h else "no verified profile, not tagged")
-            if h and h.lower() not in seen and h.lower() != CFG["nome_pagina"].replace(" ", ".").lower():
+            if h and h.lower() not in seen and h.lower() not in (page_handle(), CFG["nome_pagina"].replace(" ", ".").lower()):
                 seen.add(h.lower())
                 found.append((h, name))
         item["mentions"] = [h for h, _ in found[:5]]
@@ -2238,7 +2286,7 @@ def caption(item, platform="ig"):
     if platform == "fb":
         c += "\nFollow " + CFG["nome_pagina"] + " for more.\n"
     else:
-        c += "\nFollow @" + CFG["nome_pagina"].replace(" ", ".").lower() + " for more.\n"
+        c += "\nFollow @" + page_handle() + " for more.\n"
     c = "\n".join(ln for ln in c.split("\n") if not is_css(ln))   # last safety net
     tags = hashtags_for(item)
     if platform == "fb":
