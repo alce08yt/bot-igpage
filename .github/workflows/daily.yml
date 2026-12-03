@@ -1,8 +1,8 @@
 name: Daily post
 on:
   schedule:
-    - cron: '0 7 * * *'
-    - cron: '0 16 * * *'
+    - cron: '17 7 * * *'
+    - cron: '43 15 * * *'
   workflow_dispatch:
 permissions:
   contents: write
