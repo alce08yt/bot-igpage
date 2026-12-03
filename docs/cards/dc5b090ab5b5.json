@@ -9,13 +9,13 @@
   {
    "kind": "headline",
    "text": {
-    "headline": "Charlotte de Witte, Avalon & GMS Team Up on ‘The Portal’",
+    "headline": "Charlotte de Witte, Avalon & GMS release ‘The Portal’ on KNTXT",
     "subtitle": ""
    },
    "image": {
     "type": "photo",
     "photo_url": "https://www.edmtunes.com/wp-content/uploads/2026/11/3802ffec-9f2d-7921-e6da-272a6fcbda1d.jpg",
-    "credit": "Photo: courtesy of EDMTunes, Deezer"
+    "credit": "Photo: courtesy of EDMTunes, Deezer, Pixabay / Ostrovsky (stock)"
    },
    "layout": "headline big at the bottom, tag NEWS above it, photo darkened behind if there is one",
    "slide": 1
@@ -23,14 +23,13 @@
   {
    "kind": "summary",
    "text": [
-    "The trio’s debut team-up, ‘The Portal’, arrived November 26th on de Witte’s own label KNTXT, landing on both digital platforms and vinyl.",
-    "That version is accompanied by standalone techno and psytrance edits that pull the track’s DNA apart into more dancefloor-friendly, genre-specific cuts.",
-    "She described the result as guided by the words of Chicago, a friend of the group who passed away just before work on the EP began."
+    "The release includes an 11‑minute original mix plus separate techno and psytrance edits, and the vinyl adds a fourth track, ‘How You Move’ (Age of Acid Remix).",
+    "De Witte said the collaboration aims to showcase both genres fully, honoring their late friend Chicago."
    ],
    "image": {
     "type": "photo",
     "photo_url": "https://www.edmtunes.com/wp-content/uploads/2026/11/1bdff080-922a-41f8-b2fc-3cbc2ebf9af7.png",
-    "credit": "Photo: courtesy of EDMTunes, Deezer",
+    "credit": "Photo: courtesy of EDMTunes, Deezer, Pixabay / Ostrovsky (stock)",
     "article": "https://www.edmtunes.com/2026/11/27/charlotte-de-witte-avalon-gms-the-portal/",
     "zoom": 1.0
    },
@@ -38,31 +37,46 @@
    "slide": 2
   },
   {
-   "kind": "context",
-   "text": "This collaboration has been a long time coming.",
+   "kind": "quote",
+   "text": "Both Leon and Riki are very close to my heart,” de Witte said. “We’ve shared many beautiful moments together on the dancefloor and in life. This collaboration has been a long time coming.",
+   "speaker": "Charlotte de Witte",
+   "quote_source": "https://www.edmtunes.com/2026/11/27/charlotte-de-witte-avalon-gms-the-portal/",
    "image": {
     "type": "photo",
     "photo_url": "https://cdn-images.dzcdn.net/images/artist/e9fa1d3d578c32f2a5786f0d6d932649/1000x1000-000000-80-0-0.jpg",
-    "credit": "Photo: courtesy of EDMTunes, Deezer",
+    "credit": "Photo: courtesy of EDMTunes, Deezer, Pixabay / Ostrovsky (stock)",
+    "article": "https://www.edmtunes.com/2026/11/27/charlotte-de-witte-avalon-gms-the-portal/",
+    "zoom": 1.0
+   },
+   "layout": "photo background, text panel at the bottom: big quote mark, quote in bold, speaker and source",
+   "slide": 3
+  },
+  {
+   "kind": "context",
+   "text": "Avalon has topped Beatport’s psytrance chart over 30 times, while GMS holds the record for most psytrance releases.",
+   "image": {
+    "type": "photo",
+    "photo_url": "https://pixabay.com/get/g4067973d21336a6c1de1f7078ce163d7b198b76ce5995a1296daaf9d89c20616db01087fd17b1eab7796d943cb31084014c6766b052f27b2bc903b0796693184_1280.jpg",
+    "credit": "Photo: courtesy of EDMTunes, Deezer, Pixabay / Ostrovsky (stock)",
     "article": "https://www.edmtunes.com/2026/11/27/charlotte-de-witte-avalon-gms-the-portal/",
     "zoom": 1.0
    },
    "layout": "photo background, text panel at the bottom: tag + one detail in bold",
-   "slide": 3
+   "slide": 4
   },
   {
    "kind": "source_and_question",
    "text": {
     "source": "EDMTunes",
     "link": "https://www.edmtunes.com/2026/11/27/charlotte-de-witte-avalon-gms-the-portal/",
-    "question": "Have you heard it yet? Tell us your favourite moment."
+    "question": "Which version of ‘The Portal’ do you prefer, the original 11‑minute mix or the standalone techno edit?"
    },
    "image": {
     "type": "none",
     "note": "full-screen question page, no photo"
    },
    "layout": "no photo: question centred, big faint '?' and a comment cue as fillers, source small at the bottom",
-   "slide": 4
+   "slide": 5
   }
  ],
  "layout": {
@@ -71,13 +85,12 @@
   },
   "story": {
    "variant": "photo background + text panel",
-   "font": 34,
-   "panel_h": 576,
-   "points": 3,
+   "font": 42,
+   "panel_h": 592,
+   "points": 2,
    "sents": [
-    "The trio’s debut team-up, ‘The Portal’, arrived November 26th on de Witte’s own label KNTXT, landing on both digital platforms and vinyl.",
-    "That version is accompanied by standalone techno and psytrance edits that pull the track’s DNA apart into more dancefloor-friendly, genre-specific cuts.",
-    "She described the result as guided by the words of Chicago, a friend of the group who passed away just before work on the EP began."
+    "The release includes an 11‑minute original mix plus separate techno and psytrance edits, and the vinyl adds a fourth track, ‘How You Move’ (Age of Acid Remix).",
+    "De Witte said the collaboration aims to showcase both genres fully, honoring their late friend Chicago."
    ],
    "empty_px": 0,
    "empty_pct": 0.0,
@@ -88,10 +101,19 @@
    "zoom": 1.0,
    "focus_how": "rule: normal"
   },
-  "detail": {
+  "quote": {
    "variant": "photo background + text panel",
    "photo_index": 2,
    "photo_ratio": 1.0,
+   "focus_y": 0.3,
+   "focus_x": 0.5,
+   "zoom": 1.0,
+   "focus_how": "rule: normal"
+  },
+  "detail": {
+   "variant": "photo background + text panel",
+   "photo_index": 3,
+   "photo_ratio": 1.5,
    "focus_y": 0.3,
    "focus_x": 0.5,
    "zoom": 1.0,
@@ -106,6 +128,6 @@
   "@aval0nofficial"
  ],
  "hashtags": "#psytrance #techno #charlottedewitte #avalon #electronicmusic #dj #hrtzculture",
- "caption": "Charlotte de Witte, Avalon & GMS Team Up on ‘The Portal’\n\nThe trio’s debut team-up, ‘The Portal’, arrived November 26th on de Witte’s own label KNTXT, landing on both digital platforms and vinyl. That version is accompanied by standalone techno and psytrance edits that pull the track’s DNA apart into more dancefloor-friendly, genre-specific cuts. She described the result as guided by the words of Chicago, a friend of the group who passed away just before work on the EP began.\n\nIn this story: @charlottedewittemusic @aval0nofficial\n\nSource: EDMTunes - https://www.edmtunes.com/2026/11/27/charlotte-de-witte-avalon-gms-the-portal/\nPhotos: courtesy of EDMTunes, Deezer\n\nFollow @hrtz.culture for more.\n\n#psytrance #techno #charlottedewitte #avalon #electronicmusic #dj #hrtzculture",
- "caption_facebook": "Charlotte de Witte, Avalon & GMS Team Up on ‘The Portal’\n\nThe trio’s debut team-up, ‘The Portal’, arrived November 26th on de Witte’s own label KNTXT, landing on both digital platforms and vinyl. That version is accompanied by standalone techno and psytrance edits that pull the track’s DNA apart into more dancefloor-friendly, genre-specific cuts. She described the result as guided by the words of Chicago, a friend of the group who passed away just before work on the EP began.\n\nIn this story: Charlotte de Witte, Avalon\n\nSource: EDMTunes - https://www.edmtunes.com/2026/11/27/charlotte-de-witte-avalon-gms-the-portal/\nPhotos: courtesy of EDMTunes, Deezer\n\nFollow HRTZ CULTURE for more.\n\n#psytrance #techno #charlottedewitte"
+ "caption": "Charlotte de Witte, Avalon & GMS release ‘The Portal’ on KNTXT\n\nCharlotte de Witte, Avalon and GMS released the EP ‘The Portal’ on 26 November through KNTXT. The vinyl edition adds the Age of Acid Remix of ‘How You Move’ as a fourth track. The project blends techno and psytrance, honoring de Witte’s late friend Chicago.\n\nWhich version of ‘The Portal’ do you prefer, the original 11‑minute mix or the standalone techno edit?\n\nIn this story: @charlottedewittemusic @aval0nofficial\n\nSource: EDMTunes - https://www.edmtunes.com/2026/11/27/charlotte-de-witte-avalon-gms-the-portal/\nPhotos: courtesy of EDMTunes, Deezer, Pixabay / Ostrovsky (stock)\nStock photos are illustrative and do not show the people in the news.\n\nFollow @hrtz.culture for more.\n\n#psytrance #techno #charlottedewitte #avalon #electronicmusic #dj #hrtzculture",
+ "caption_facebook": "Charlotte de Witte, Avalon & GMS release ‘The Portal’ on KNTXT\n\nCharlotte de Witte, Avalon and GMS released the EP ‘The Portal’ on 26 November through KNTXT. The vinyl edition adds the Age of Acid Remix of ‘How You Move’ as a fourth track. The project blends techno and psytrance, honoring de Witte’s late friend Chicago.\n\nWhich version of ‘The Portal’ do you prefer, the original 11‑minute mix or the standalone techno edit?\n\nIn this story: Charlotte de Witte, Avalon\n\nSource: EDMTunes - https://www.edmtunes.com/2026/11/27/charlotte-de-witte-avalon-gms-the-portal/\nPhotos: courtesy of EDMTunes, Deezer, Pixabay / Ostrovsky (stock)\nStock photos are illustrative and do not show the people in the news.\n\nFollow HRTZ CULTURE for more.\n\n#psytrance #techno #charlottedewitte"
 }
