@@ -78,10 +78,25 @@ def font(size, bold=False):
     return ImageFont.load_default()
 
 
+_ODD = {"\u2010": "-", "\u2011": "-", "\u2012": "-", "\u2212": "-", "\u202f": " ", "\u2009": " ", "\u200a": " ", "\u2007": " ", "\u2008": " ",
+        "\u200b": "", "\u200c": "", "\u200d": "", "\u2060": "", "\ufeff": "", "\u00ad": "", "\u2192": "->"}
+
+
+def glyph_safe(x):
+    """The slide fonts have no glyph for the non-breaking hyphen, thin spaces and similar characters (they would show as empty boxes): replace them. Works on text, lists and dicts."""
+    if isinstance(x, str):
+        return "".join(_ODD.get(c, c) for c in x)
+    if isinstance(x, list):
+        return [glyph_safe(i) for i in x]
+    if isinstance(x, dict):
+        return {k: glyph_safe(v) for k, v in x.items()}
+    return x
+
+
 def clean(t):
     t = re.sub(r"<[^>]+>", " ", t or "")     # tags become spaces, so "<a>The Portal</a>," leaves " The Portal ," behind: fixed below
     t = html.unescape(t)
-    t = re.sub(r"\s+", " ", t).strip()
+    t = re.sub(r"\s+", " ", glyph_safe(t)).strip()
     t = re.sub(r"([\u2018\u201c]) ([^\u2018\u2019\u201c\u201d]{1,80}?) \1", lambda m: m.group(1) + m.group(2) + {"\u2018": "\u2019", "\u201c": "\u201d"}[m.group(1)], t)
     t = re.sub(r"([\u2018\u201c(\[]) +", r"\1", t)
     t = re.sub(r" +([\u2019\u201d)\],.;:!?])", r"\1", t)
@@ -238,7 +253,7 @@ def groq_json(prompt, timeout=45, temperature=0, system=None):
     models = [_GQ["model"]] if _GQ["model"] else groq_models(key)
     last = None
     for model in models:
-        for attempt in range(2):
+        for attempt in range(3):
             try:
                 r = requests.post(GROQ_URL + "/chat/completions", headers={"Authorization": "Bearer " + key}, timeout=timeout,
                                   json={"model": model, "temperature": temperature, "response_format": {"type": "json_object"},
@@ -248,7 +263,11 @@ def groq_json(prompt, timeout=45, temperature=0, system=None):
                 last = "%s" % type(e).__name__
                 break
             if r.status_code == 429:
-                time.sleep(6 * (attempt + 1))
+                try:
+                    wait = min(25.0, float(r.headers.get("retry-after") or 0))
+                except Exception:
+                    wait = 0
+                time.sleep(wait or 8 * (attempt + 1))
                 last = "429 rate limit"
                 continue
             if r.status_code >= 400:
@@ -284,7 +303,7 @@ def llm_json(prompt, timeout=60, temperature=0, system=None):
     errs = []
     if groq_key() and not _GQ["down"]:
         try:
-            return groq_json(prompt, min(timeout, 50), temperature, system), "Groq"
+            return glyph_safe(groq_json(prompt, min(timeout, 50), temperature, system)), "Groq"
         except Exception as e:
             errs.append(str(e)[:70])
     gkey = os.environ.get("GEMINI_API_KEY", "").strip()
@@ -294,7 +313,7 @@ def llm_json(prompt, timeout=60, temperature=0, system=None):
                             json={"contents": [{"parts": [{"text": ((system + "\n\n") if system else "") + prompt}]}],
                                   "generationConfig": {"responseMimeType": "application/json", "temperature": temperature}})
             r.raise_for_status()
-            return json.loads(r.json()["candidates"][0]["content"]["parts"][0]["text"]), "Gemini"
+            return glyph_safe(json.loads(r.json()["candidates"][0]["content"]["parts"][0]["text"])), "Gemini"
         except Exception as e:
             errs.append(str(e)[:70])
     raise RuntimeError(" | ".join(errs) or "no text AI configured")
@@ -763,6 +782,7 @@ def journalist_ai(item):
         '"cue" (the call to action under the question, exactly one of: "COMMENT BELOW", "VOTE IN THE COMMENTS", "TAG YOUR CREW"; use TAG YOUR CREW only for events, festivals and tours), '
         '"caption" (2 to 3 factual sentences for the Instagram caption, max 380 chars: what happened, who, when or where, and the one detail that matters; it must add to the carousel, not repeat the headline). '
         "Return {\"skip\": true} if the news is not really about hard house, hard dance, hardstyle, trance, psytrance, techno or the electronic dance scene, or it is too thin to verify. A word like 'trance' in a song title does NOT make it a trance story: a rap, hip-hop, pop or rock release is not our scene. Never state the genre of a track unless the text says it.\n\n"
+        + ("THIS PIECE IS FOR THE 'DID YOU KNOW' SLOT: it must be a curiosity, a piece of history, an origin story or a record. If the text is a current news announcement (a release, tour, line-up, new festival, signing, event date), return {\"skip\": true}. " if item.get("fatto") and not item.get("propria") else "") +
         "TITLE: " + item["titolo"] + "\nSOURCE: " + item.get("fonte", "") + "\nTEXT: " + text[:6000])
     try:
         out, engine = llm_json(prompt, timeout=60, temperature=0.3, system=EDITOR_SYSTEM)
@@ -1995,6 +2015,7 @@ def mention_entities(item):
                 n = (e.get("name") or "").strip()
                 if 2 < len(n) < 60 and norm_name(n) and norm_name(n) in nt:
                     ents.append((n, e.get("kind", "artist")))
+            item["entities_ai"] = bool(ents)
         except Exception as e:
             print("AI entities failed, using the title:", str(e)[:80])
     if not ents:
@@ -2103,6 +2124,9 @@ def resolve_mentions(item):
     return item.get("mentions", [])
 
 
+HASHTAG_JUNK = {"state", "music", "news", "festival", "party", "club", "records", "label", "official", "united", "states", "season", "world"}
+
+
 def hashtags_for(item):
     """6 to 8 relevant hashtags: the genres the news is about, the main names, the scene, the page. Not a wall of generic tags."""
     t = ((item.get("titolo") or "") + " " + (item.get("riassunto") or "")).lower()   # not the whole page: menus and related links give false genres
@@ -2114,9 +2138,11 @@ def hashtags_for(item):
             tags.append(tg)
     tags = tags[:3] or ["electronicmusic"]
     names = []
-    for n, kind in (item.get("entities") or [])[:3]:
-        tg = re.sub(r"[^a-z0-9]", "", norm_name(re.sub(r"[\u2019']s$", "", n.strip())))
-        if 4 <= len(tg) <= 24 and tg not in names and kind in ("artist", "festival", "label", "group"):
+    for n, kind in (item.get("entities") or [])[:4]:
+        n = re.sub(r"[\u2019']s$", "", n.strip())
+        tg = re.sub(r"[^a-z0-9]", "", norm_name(n))
+        reliable = item.get("entities_ai") or len(n.split()) >= 2      # names guessed from the headline must have at least two words
+        if 5 <= len(tg) <= 26 and tg not in names and tg not in HASHTAG_JUNK and reliable and kind in ("artist", "festival", "label", "group", "venue"):
             names.append(tg)
     out = tags + names[:2] + ["electronicmusic", "dj", "hrtzculture"]
     seen, res = set(), []
@@ -2182,7 +2208,10 @@ def post(item, history):
         item["scarta"] = True
     else:
         journalist(item)
-        ok, why = gemini_review(item)
+        if item.get("fatto") and not item.get("propria") and not item.get("ai") and not item.get("scarta"):
+            print("Skipped: a 'Did you know' piece needs the AI editor to confirm it is a curiosity and not current news:", item["titolo"][:70])
+            item["scarta"] = True
+        ok, why = (True, "") if item.get("scarta") else gemini_review(item)
         if not ok:
             print("Skipped (fact-check):", why or "genre or facts not supported by the article", "|", item["titolo"][:60])
             item["scarta"] = True
