@@ -2261,7 +2261,7 @@ def post(item, history):
     json.dump(dossier, open(os.path.join(OUT_DIR, item["id"] + ".json"), "w", encoding="utf-8"), ensure_ascii=False, indent=1)
     print("Dossier saved:", item["id"] + ".json", "| slides:", " / ".join(p["kind"] for p in plan))
     print("--- POST (%d slides) ---\n%s\n------------" % (len(names), text))
-    entry = dict(id=item["id"], titolo=item["titolo"], data=dt.date.today().isoformat(), pubblicato=False)
+    entry = dict(id=item["id"], titolo=item["titolo"], data=dt.date.today().isoformat(), pubblicato=False, fatto=bool(item.get("fatto")))
     if CFG["pubblica"]:
         repo, branch = os.environ["GITHUB_REPOSITORY"], os.environ.get("GITHUB_REF_NAME", "main")
         add = " ".join("docs/cards/" + n for n in names + [item["id"] + ".json"])
@@ -2298,14 +2298,20 @@ def main():
     history = load(HIST_PATH, [])
     # 1) EVERY day: the news (the page is built on news)
     done = False
-    for news in pick_news(history)[:10]:   # if the editor skips one, try the next (max 10)
+    today = dt.date.today().isoformat()
+    posted_today = sum(1 for h in history if h.get("pubblicato") and h.get("data") == today and not h.get("fatto"))
+    if CFG.get("pubblica") and posted_today >= int(CFG.get("max_notizie_giorno", 2)):
+        print("A news was already published today (%d): no second news. (config 'max_notizie_giorno' changes the limit)" % posted_today)
+        done = True
+    for news in ([] if done else pick_news(history)[:10]):   # if the editor skips one, try the next (max 10)
         if post(news, history):
             done = True
             break
     if not done:
         print("No new news today.")
     # 2) only on some days of the week (config: giorni_curiosita, 0=Mon ... 6=Sun): one extra curiosity post
-    if dt.date.today().weekday() in CFG.get("giorni_curiosita", []):
+    evening = dt.datetime.utcnow().hour >= int(CFG.get("curiosita_dopo_ora_utc", 12))   # with two runs a day, the curiosity goes out only with the afternoon one
+    if dt.date.today().weekday() in CFG.get("giorni_curiosita", []) and evening:
         fact = pick_curiosity(history)
         if fact:
             post(fact, history)
