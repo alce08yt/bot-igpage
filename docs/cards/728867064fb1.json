@@ -1,0 +1,90 @@
+{
+ "id": "728867064fb1",
+ "issue": "031",
+ "date": "2026-12-08",
+ "source": "Dance Music NW",
+ "article": "https://www.dancemusicnw.com/avantika-dj-seattle-feverstate/",
+ "published_date": "2026-12-08 02:21:13+00:00",
+ "slides": [
+  {
+   "kind": "headline",
+   "text": {
+    "headline": "Avantika Tiwari launches Feverstate to grow Seattle hard house scene",
+    "subtitle": ""
+   },
+   "image": {
+    "type": "photo",
+    "photo_url": "https://www.dancemusicnw.com/wp-content/uploads/2026/11/Avantika.png",
+    "credit": "Photo: courtesy of Dance Music NW, Pixabay / RahulPandit (stock)"
+   },
+   "layout": "headline big at the bottom, tag NEWS above it, photo darkened behind if there is one",
+   "slide": 1
+  },
+  {
+   "kind": "summary",
+   "text": [
+    "Avantika Tiwari founded Feverstate, a collective that hosts community-driven UKG and hard house events in Seattle.",
+    "Avantika, originally from Michigan, moved to Seattle in 2019 and began DJing about two years ago.",
+    "Feverstate’s community-driven approach seeks to strengthen Seattle’s underground dance scene."
+   ],
+   "image": {
+    "type": "photo",
+    "photo_url": "https://pixabay.com/get/g98cafe44027e1b538d00ff66a8dbd954918c3be7d3aff8173be1d4a49a3bea364a06d3fd0bbb283d2ec003f734e9a7fd50b6021146ed76cd0a05a5d8451641cf_1280.jpg",
+    "credit": "Photo: courtesy of Dance Music NW, Pixabay / RahulPandit (stock)",
+    "article": "https://www.dancemusicnw.com/avantika-dj-seattle-feverstate/",
+    "zoom": 1.0
+   },
+   "layout": "photo background, text panel at the bottom: tag THE STORY, then the points with purple squares",
+   "slide": 2
+  },
+  {
+   "kind": "source_and_question",
+   "text": {
+    "source": "Dance Music NW",
+    "link": "https://www.dancemusicnw.com/avantika-dj-seattle-feverstate/",
+    "question": "Should Feverstate focus on expanding UKG nights or hard house showcases?"
+   },
+   "image": {
+    "type": "none",
+    "note": "full-screen question page, no photo"
+   },
+   "layout": "no photo: question centred, big faint '?' and a comment cue as fillers, source small at the bottom",
+   "slide": 3
+  }
+ ],
+ "layout": {
+  "cover": {
+   "note": "whole page headline, photo 0 darkened behind it"
+  },
+  "story": {
+   "variant": "photo background + text panel",
+   "font": 36,
+   "panel_h": 594,
+   "points": 3,
+   "sents": [
+    "Avantika Tiwari founded Feverstate, a collective that hosts community-driven UKG and hard house events in Seattle.",
+    "Avantika, originally from Michigan, moved to Seattle in 2019 and began DJing about two years ago.",
+    "Feverstate’s community-driven approach seeks to strengthen Seattle’s underground dance scene."
+   ],
+   "empty_px": 0,
+   "empty_pct": 0.0,
+   "photo_index": 1,
+   "photo_ratio": 1.5,
+   "focus_y": 0.44,
+   "focus_x": 0.5,
+   "zoom": 1.0,
+   "focus_how": "Gemini: faces at this height"
+  },
+  "final": {
+   "note": "no photo: full-screen question in the centre, big faint '?' and a comment cue as fillers"
+  }
+ },
+ "mentions": [
+  "@avantika.dj",
+  "@odesza",
+  "@feverstate.collective"
+ ],
+ "hashtags": "#hardhouse #house #avantika #roseguard #electronicmusic #dj #hrtzculture",
+ "caption": "Avantika Tiwari launches Feverstate to grow Seattle hard house scene\n\nAvantika Tiwari founded Feverstate to host community-driven UKG and hard house nights in Seattle. The collective, launched after she moved from Michigan in 2019, aims to diversify lineups and support women in EDM. Feverstate’s regular events fill a gap in the city’s underground dance calendar.\n\nShould Feverstate focus on expanding UKG nights or hard house showcases?\n\nIn this story: @avantika.dj @odesza @feverstate.collective\n\nSource: Dance Music NW - https://www.dancemusicnw.com/avantika-dj-seattle-feverstate/\nPhotos: courtesy of Dance Music NW, Pixabay / RahulPandit (stock)\nStock photos are illustrative and do not show the people in the news.\n\nFollow @hrtzculture for more.\n\n#hardhouse #house #avantika #roseguard #electronicmusic #dj #hrtzculture",
+ "caption_facebook": "Avantika Tiwari launches Feverstate to grow Seattle hard house scene\n\nAvantika Tiwari founded Feverstate to host community-driven UKG and hard house nights in Seattle. The collective, launched after she moved from Michigan in 2019, aims to diversify lineups and support women in EDM. Feverstate’s regular events fill a gap in the city’s underground dance calendar.\n\nShould Feverstate focus on expanding UKG nights or hard house showcases?\n\nIn this story: Avantika, ODESZA, Feverstate\n\nSource: Dance Music NW - https://www.dancemusicnw.com/avantika-dj-seattle-feverstate/\nPhotos: courtesy of Dance Music NW, Pixabay / RahulPandit (stock)\nStock photos are illustrative and do not show the people in the news.\n\nFollow HRTZ CULTURE for more.\n\n#hardhouse #house #avantika"
+}
