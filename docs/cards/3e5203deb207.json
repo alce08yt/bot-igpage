@@ -1,0 +1,110 @@
+{
+ "id": "3e5203deb207",
+ "issue": "032",
+ "date": "2026-12-08",
+ "source": "The Rio Times",
+ "article": "https://www.riotimesonline.com/sao-paulo-nightlife-tonight-december-4-2026/",
+ "published_date": "2026-12-03 23:00:00+00:00",
+ "slides": [
+  {
+   "kind": "headline",
+   "text": {
+    "headline": "Ferry Corsten lights up São Paulo with trance set",
+    "subtitle": "The Dutch DJ plays from 11 p.m. to 6 a.m. at Ephigenia, a two-floor club in central São Paulo."
+   },
+   "image": {
+    "type": "photo",
+    "photo_url": "https://www.riotimesonline.com/wp-content/uploads/2026/11/avenida-paulista-sao-paulo-dusk-financial-district.jpg",
+    "credit": "Photo: courtesy of The Rio Times, Deezer"
+   },
+   "layout": "headline big at the bottom, tag NEWS above it, photo darkened behind if there is one",
+   "slide": 1
+  },
+  {
+   "kind": "summary",
+   "text": [
+    "Ferry Corsten performs at Ephigenia from 11 p.m. to 6 a.m. on Saturday, 5 December 2026.",
+    "Ticket prices range from R$33.99 to R$89.60 for a single ticket.",
+    "The venue is a two-floor club with a panoramic view of central São Paulo."
+   ],
+   "image": {
+    "type": "photo",
+    "photo_url": "https://www.riotimesonline.com/wp-content/uploads/2026/09/sao-paulo-nightlife-avenida-paulista-night-aerial-2026-09-26.jpg",
+    "credit": "Photo: courtesy of The Rio Times, Deezer",
+    "article": "https://www.riotimesonline.com/sao-paulo-nightlife-tonight-december-4-2026/",
+    "zoom": 1.0
+   },
+   "layout": "photo background, text panel at the bottom: tag THE STORY, then the points with purple squares",
+   "slide": 2
+  },
+  {
+   "kind": "context",
+   "text": "The night opens with Norwegian jazz trio Gard Nilssen Acoustic Unity at 9 p.m.",
+   "image": {
+    "type": "photo",
+    "photo_url": "https://cdn-images.dzcdn.net/images/artist/89503cc6ddc44650ca182f83fe2abba6/1000x1000-000000-80-0-0.jpg",
+    "credit": "Photo: courtesy of The Rio Times, Deezer",
+    "article": "https://www.riotimesonline.com/sao-paulo-nightlife-tonight-december-4-2026/",
+    "zoom": 1.0
+   },
+   "layout": "photo background, text panel at the bottom: tag + one detail in bold",
+   "slide": 3
+  },
+  {
+   "kind": "source_and_question",
+   "text": {
+    "source": "The Rio Times",
+    "link": "https://www.riotimesonline.com/sao-paulo-nightlife-tonight-december-4-2026/",
+    "question": "Ferry Corsten or Gard Nilssen Acoustic Unity: which act do you prefer for São Paulo's night?"
+   },
+   "image": {
+    "type": "none",
+    "note": "full-screen question page, no photo"
+   },
+   "layout": "no photo: question centred, big faint '?' and a comment cue as fillers, source small at the bottom",
+   "slide": 4
+  }
+ ],
+ "layout": {
+  "cover": {
+   "note": "whole page headline, photo 0 darkened behind it"
+  },
+  "story": {
+   "variant": "photo background + text panel",
+   "font": 46,
+   "panel_h": 593,
+   "points": 3,
+   "sents": [
+    "Ferry Corsten performs at Ephigenia from 11 p.m. to 6 a.m. on Saturday, 5 December 2026.",
+    "Ticket prices range from R$33.99 to R$89.60 for a single ticket.",
+    "The venue is a two-floor club with a panoramic view of central São Paulo."
+   ],
+   "empty_px": 0,
+   "empty_pct": 0.0,
+   "photo_index": 1,
+   "photo_ratio": 1.5,
+   "focus_y": 0.3,
+   "focus_x": 0.5,
+   "zoom": 1.0,
+   "focus_how": "rule: normal"
+  },
+  "detail": {
+   "variant": "photo background + text panel",
+   "photo_index": 2,
+   "photo_ratio": 1.0,
+   "focus_y": 0.3,
+   "focus_x": 0.5,
+   "zoom": 1.0,
+   "focus_how": "rule: normal"
+  },
+  "final": {
+   "note": "no photo: full-screen question in the centre, big faint '?' and a comment cue as fillers"
+  }
+ },
+ "mentions": [
+  "@ferrycorsten"
+ ],
+ "hashtags": "#trance #ferrycorsten #gardnilssenacousticunity #electronicmusic #dj #hrtzculture",
+ "caption": "Ferry Corsten lights up São Paulo with trance set\n\nFerry Corsten will headline Ephigenia from 11 p.m. to 6 a.m. on Saturday, 5 December 2026. Tickets start at R$33.99. The venue offers panoramic views of central São Paulo.\n\nFerry Corsten or Gard Nilssen Acoustic Unity: which act do you prefer for São Paulo's night?\n\nIn this story: @ferrycorsten\n\nSource: The Rio Times - https://www.riotimesonline.com/sao-paulo-nightlife-tonight-december-4-2026/\nPhotos: courtesy of The Rio Times, Deezer\n\nFollow @hrtzculture for more.\n\n#trance #ferrycorsten #gardnilssenacousticunity #electronicmusic #dj #hrtzculture",
+ "caption_facebook": "Ferry Corsten lights up São Paulo with trance set\n\nFerry Corsten will headline Ephigenia from 11 p.m. to 6 a.m. on Saturday, 5 December 2026. Tickets start at R$33.99. The venue offers panoramic views of central São Paulo.\n\nFerry Corsten or Gard Nilssen Acoustic Unity: which act do you prefer for São Paulo's night?\n\nIn this story: Ferry Corsten\n\nSource: The Rio Times - https://www.riotimesonline.com/sao-paulo-nightlife-tonight-december-4-2026/\nPhotos: courtesy of The Rio Times, Deezer\n\nFollow HRTZ CULTURE for more.\n\n#trance #ferrycorsten #gardnilssenacousticunity"
+}
