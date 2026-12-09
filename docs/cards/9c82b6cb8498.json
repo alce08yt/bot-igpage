@@ -1,0 +1,86 @@
+{
+ "id": "9c82b6cb8498",
+ "issue": "037",
+ "date": "2026-12-09",
+ "source": "EDM House Network",
+ "article": "https://edmhousenetwork.com/darude-reflects-on-dreamstate-vancouver-25-years-of-sandstorm-and-more/",
+ "published_date": "2026-12-09 11:16:11+00:00",
+ "slides": [
+  {
+   "kind": "headline",
+   "text": {
+    "headline": "Darude Reflects on Dreamstate Vancouver, 25 Years of ‘Sandstorm’, and more",
+    "subtitle": ""
+   },
+   "image": {
+    "type": "photo",
+    "photo_url": "https://edmhousenetwork.com/wp-content/uploads/2026/12/Darude_HYPE_promo_08_c2026JanitaAutio-e1796813560408.jpg",
+    "credit": "Photo: courtesy of EDM House Network, Deezer"
+   },
+   "layout": "headline big at the bottom, tag NEWS above it, photo darkened behind if there is one",
+   "slide": 1
+  },
+  {
+   "kind": "summary",
+   "text": [
+    "I try to maintain a balanced diet, prioritise good quality sleep and my days of after parties are rare now.",
+    "The inspiration behind the Storm 25 Mix grew directly out of his milestone world tour last year."
+   ],
+   "image": {
+    "type": "photo",
+    "photo_url": "https://cdn-images.dzcdn.net/images/artist/9741f0cac88922203cd0a3266b86894d/1000x1000-000000-80-0-0.jpg",
+    "credit": "Photo: courtesy of EDM House Network, Deezer",
+    "article": "https://edmhousenetwork.com/darude-reflects-on-dreamstate-vancouver-25-years-of-sandstorm-and-more/",
+    "zoom": 1.0
+   },
+   "layout": "photo background, text panel at the bottom: tag THE STORY, then the points with purple squares",
+   "slide": 2
+  },
+  {
+   "kind": "source_and_question",
+   "text": {
+    "source": "EDM House Network",
+    "link": "https://edmhousenetwork.com/darude-reflects-on-dreamstate-vancouver-25-years-of-sandstorm-and-more/",
+    "question": "Have you heard it yet? Tell us your favourite moment."
+   },
+   "image": {
+    "type": "none",
+    "note": "full-screen question page, no photo"
+   },
+   "layout": "no photo: question centred, big faint '?' and a comment cue as fillers, source small at the bottom",
+   "slide": 3
+  }
+ ],
+ "layout": {
+  "cover": {
+   "note": "whole page headline, photo 0 darkened behind it"
+  },
+  "story": {
+   "variant": "photo background + text panel",
+   "font": 48,
+   "panel_h": 532,
+   "points": 2,
+   "sents": [
+    "I try to maintain a balanced diet, prioritise good quality sleep and my days of after parties are rare now.",
+    "The inspiration behind the Storm 25 Mix grew directly out of his milestone world tour last year."
+   ],
+   "empty_px": 0,
+   "empty_pct": 0.0,
+   "photo_index": 1,
+   "photo_ratio": 1.0,
+   "focus_y": 0.3,
+   "focus_x": 0.5,
+   "zoom": 1.0,
+   "focus_how": "rule: normal"
+  },
+  "final": {
+   "note": "no photo: full-screen question in the centre, big faint '?' and a comment cue as fillers"
+  }
+ },
+ "mentions": [
+  "@darudevil"
+ ],
+ "hashtags": "#trance #house #darude #dreamstatevancouver #electronicmusic #dj #hrtzculture",
+ "caption": "Darude Reflects on Dreamstate Vancouver, 25 Years of ‘Sandstorm’, and more\n\nI try to maintain a balanced diet, prioritise good quality sleep and my days of after parties are rare now. The inspiration behind the Storm 25 Mix grew directly out of his milestone world tour last year.\n\nHave you heard it yet? Tell us your favourite moment.\n\nIn this story: @darudevil\n\nSource: EDM House Network - https://edmhousenetwork.com/darude-reflects-on-dreamstate-vancouver-25-years-of-sandstorm-and-more/\nPhotos: courtesy of EDM House Network, Deezer\n\nFollow @hrtzculture for more.\n\n#trance #house #darude #dreamstatevancouver #electronicmusic #dj #hrtzculture",
+ "caption_facebook": "Darude Reflects on Dreamstate Vancouver, 25 Years of ‘Sandstorm’, and more\n\nI try to maintain a balanced diet, prioritise good quality sleep and my days of after parties are rare now. The inspiration behind the Storm 25 Mix grew directly out of his milestone world tour last year.\n\nHave you heard it yet? Tell us your favourite moment.\n\nIn this story: Darude\n\nSource: EDM House Network - https://edmhousenetwork.com/darude-reflects-on-dreamstate-vancouver-25-years-of-sandstorm-and-more/\nPhotos: courtesy of EDM House Network, Deezer\n\nFollow HRTZ CULTURE for more.\n\n#trance #house #darude"
+}
