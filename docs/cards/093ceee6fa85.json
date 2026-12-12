@@ -1,0 +1,106 @@
+{
+ "id": "093ceee6fa85",
+ "issue": "047",
+ "date": "2026-12-12",
+ "source": "e-radio",
+ "article": "https://www.e-radio.gr/post/339610/x-mas-psytrance-sto-playroom-gazi-talamasca-kai-mad-maxx-stis-26-dekemvrioy",
+ "published_date": "2026-12-11 08:50:00+00:00",
+ "slides": [
+  {
+   "kind": "headline",
+   "text": {
+    "headline": "Playroom Gazi hosts X-Mas Psytrance with Talamasca and Mad Maxx",
+    "subtitle": "The night-to-morning party returns on 26 December 2026 at Playroom Nightclub, featuring international headliners and LED visuals."
+   },
+   "image": {
+    "type": "photo",
+    "photo_url": "https://cdn-images.dzcdn.net/images/artist/fe7636c1a0be0b761419f680a8ef51c8/1000x1000-000000-80-0-0.jpg",
+    "credit": "Photo: Deezer, Pixabay / 453169 (stock)"
+   },
+   "layout": "headline big at the bottom, tag NEWS above it, photo darkened behind if there is one",
+   "slide": 1
+  },
+  {
+   "kind": "summary",
+   "text": [
+    "Playroom Nightclub in Gazi will hold Anagenesis Presents: X-Mas Psytrance on Saturday 26 December 2026.",
+    "Supporting acts include Psylence Mind, Involved Mind, Gamma Epsilon and Oxytocin, with LED screen visuals and a special dance performance."
+   ],
+   "image": {
+    "type": "photo",
+    "photo_url": "https://pixabay.com/get/g33d254366171ca60704ae491e6c04c88e39d7955f70e7204102b21fbe5f05adbd1c82dca5d0e2db15c383a7f37586b974a1317f5569b59af9b377c22928fb3ff_1280.jpg",
+    "credit": "Photo: Deezer, Pixabay / 453169 (stock)",
+    "article": "https://www.e-radio.gr/post/339610/x-mas-psytrance-sto-playroom-gazi-talamasca-kai-mad-maxx-stis-26-dekemvrioy",
+    "zoom": 1.0
+   },
+   "layout": "photo background, text panel at the bottom: tag THE STORY, then the points with purple squares",
+   "slide": 2
+  },
+  {
+   "kind": "context",
+   "text": "The party runs night-to-morning, featuring immersive LED visuals and a high-end sound system.",
+   "image": {
+    "type": "photo",
+    "photo_url": "https://pixabay.com/get/g27327abddee88f526af23c54add1e3ef0ff607aa17bd37edebf2dc5d6297183e502f685a043dff2243dcd58824189573d43fc5a79ed5feb10a5d222626bc7a89_1280.jpg",
+    "credit": "Photo: Deezer, Pixabay / 453169 (stock)",
+    "article": "https://www.e-radio.gr/post/339610/x-mas-psytrance-sto-playroom-gazi-talamasca-kai-mad-maxx-stis-26-dekemvrioy",
+    "zoom": 1.0
+   },
+   "layout": "photo background, text panel at the bottom: tag + one detail in bold",
+   "slide": 3
+  },
+  {
+   "kind": "source_and_question",
+   "text": {
+    "source": "e-radio",
+    "link": "https://www.e-radio.gr/post/339610/x-mas-psytrance-sto-playroom-gazi-talamasca-kai-mad-maxx-stis-26-dekemvrioy",
+    "question": "Talamasca or Mad Maxx – which headliner are you most excited for?"
+   },
+   "image": {
+    "type": "none",
+    "note": "full-screen question page, no photo"
+   },
+   "layout": "no photo: question centred, big faint '?' and a comment cue as fillers, source small at the bottom",
+   "slide": 4
+  }
+ ],
+ "layout": {
+  "cover": {
+   "note": "whole page headline, photo 0 darkened behind it"
+  },
+  "story": {
+   "variant": "photo background + text panel",
+   "font": 44,
+   "panel_h": 559,
+   "points": 2,
+   "sents": [
+    "Playroom Nightclub in Gazi will hold Anagenesis Presents: X-Mas Psytrance on Saturday 26 December 2026.",
+    "Supporting acts include Psylence Mind, Involved Mind, Gamma Epsilon and Oxytocin, with LED screen visuals and a special dance performance."
+   ],
+   "empty_px": 0,
+   "empty_pct": 0.0,
+   "photo_index": 1,
+   "photo_ratio": 1.5,
+   "focus_y": 0.49,
+   "focus_x": 0.5,
+   "zoom": 1.0,
+   "focus_how": "Gemini: faces at this height"
+  },
+  "detail": {
+   "variant": "photo background + text panel",
+   "photo_index": 2,
+   "photo_ratio": 1.5,
+   "focus_y": 0.44,
+   "focus_x": 0.5,
+   "zoom": 1.0,
+   "focus_how": "Gemini: faces at this height"
+  },
+  "final": {
+   "note": "no photo: full-screen question in the centre, big faint '?' and a comment cue as fillers"
+  }
+ },
+ "mentions": [],
+ "hashtags": "#psytrance #talamasca #madmaxx #electronicmusic #dj #hrtzculture",
+ "caption": "Playroom Gazi hosts X-Mas Psytrance with Talamasca and Mad Maxx\n\nAnagenesis Presents: X-Mas Psytrance returns on 26 December 2026 at Playroom Nightclub in Gazi. French legend Talamasca and Mad Maxx headline alongside Mad Tribe, while Psylence Mind and others support. The night features LED visuals, X-Mas décor and a special dance performance by Tasos Xiarhous and Garage 92.\n\nTalamasca or Mad Maxx – which headliner are you most excited for?\n\nSource: e-radio - https://www.e-radio.gr/post/339610/x-mas-psytrance-sto-playroom-gazi-talamasca-kai-mad-maxx-stis-26-dekemvrioy\nPhotos: Deezer, Pixabay / 453169 (stock)\nStock photos are illustrative and do not show the people in the news.\n\nFollow @hrtzculture for more.\n\n#psytrance #talamasca #madmaxx #electronicmusic #dj #hrtzculture",
+ "caption_facebook": "Playroom Gazi hosts X-Mas Psytrance with Talamasca and Mad Maxx\n\nAnagenesis Presents: X-Mas Psytrance returns on 26 December 2026 at Playroom Nightclub in Gazi. French legend Talamasca and Mad Maxx headline alongside Mad Tribe, while Psylence Mind and others support. The night features LED visuals, X-Mas décor and a special dance performance by Tasos Xiarhous and Garage 92.\n\nTalamasca or Mad Maxx – which headliner are you most excited for?\n\nSource: e-radio - https://www.e-radio.gr/post/339610/x-mas-psytrance-sto-playroom-gazi-talamasca-kai-mad-maxx-stis-26-dekemvrioy\nPhotos: Deezer, Pixabay / 453169 (stock)\nStock photos are illustrative and do not show the people in the news.\n\nFollow HRTZ CULTURE for more.\n\n#psytrance #talamasca #madmaxx"
+}
