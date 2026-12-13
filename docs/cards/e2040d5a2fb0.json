@@ -1,0 +1,118 @@
+{
+ "id": "e2040d5a2fb0",
+ "issue": "050",
+ "date": "2026-12-13",
+ "source": "DJ Mag",
+ "article": "https://djmag.com/news/armin-van-buuren-releases-120-track-state-of-trance-year-mix-2026",
+ "published_date": "2026-12-11 12:24:00+00:00",
+ "slides": [
+  {
+   "kind": "headline",
+   "text": {
+    "headline": "Armin van Buuren drops 120-track A State Of Trance Year Mix 2026",
+    "subtitle": "The 23rd edition spans two hours, features 120 tracks and celebrates 25 years of the A State Of Trance brand."
+   },
+   "image": {
+    "type": "photo",
+    "photo_url": "https://cdn-images.dzcdn.net/images/artist/d0e284af11bc5053a1bdfa20d08f764e/1000x1000-000000-80-0-0.jpg",
+    "credit": "Photo: Deezer, Pixabay / Ostrovsky (stock)"
+   },
+   "layout": "headline big at the bottom, tag NEWS above it, photo darkened behind if there is one",
+   "slide": 1
+  },
+  {
+   "kind": "summary",
+   "text": [
+    "Armin van Buuren released the 2026 A State Of Trance Year Mix on 11 December 2026, delivering 120 tracks.",
+    "The mix, compiled for episode 1310 of his weekly radio show, opens with a spoken-word intro voiced by Pete Tong.",
+    "It includes contributions from Above & Beyond, Adam Beyer, Ferry Corsten and others, plus van Buuren’s own tracks like ‘Always You’.",
+    "The release caps a year marking the 25-year anniversary of the A State Of Trance brand."
+   ],
+   "image": {
+    "type": "photo",
+    "photo_url": "https://cdn-images.dzcdn.net/images/artist/a159a05bd05255371563fb0ecdbe2016/1000x1000-000000-80-0-0.jpg",
+    "credit": "Photo: Deezer, Pixabay / Ostrovsky (stock)",
+    "article": "https://djmag.com/news/armin-van-buuren-releases-120-track-state-of-trance-year-mix-2026",
+    "zoom": 1.0
+   },
+   "layout": "photo background, text panel at the bottom: tag THE STORY, then the points with purple squares",
+   "slide": 2
+  },
+  {
+   "kind": "quote",
+   "text": "I feel this Year Mix is the best way to close out the 25 year celebrations, and from the bottom of my heart thank you for sticking with me for the long ride and joining us all over the world.",
+   "speaker": "Armin van Buuren",
+   "quote_source": "https://djmag.com/news/armin-van-buuren-releases-120-track-state-of-trance-year-mix-2026",
+   "image": {
+    "type": "photo",
+    "photo_url": "https://pixabay.com/get/gbd67150ee001d3b3ae20590410422b89784e5a0b43f4e6480374ab77d18a089c40ee73f7ff3243b78a1ff3a69c90bb3f70e6e732b0df4e04f7521ac6ec3a4335_1280.jpg",
+    "credit": "Photo: Deezer, Pixabay / Ostrovsky (stock)",
+    "article": "https://djmag.com/news/armin-van-buuren-releases-120-track-state-of-trance-year-mix-2026",
+    "zoom": 1.0
+   },
+   "layout": "photo background, text panel at the bottom: big quote mark, quote in bold, speaker and source",
+   "slide": 3
+  },
+  {
+   "kind": "source_and_question",
+   "text": {
+    "source": "DJ Mag",
+    "link": "https://djmag.com/news/armin-van-buuren-releases-120-track-state-of-trance-year-mix-2026",
+    "question": "Which track do you prefer on the Year Mix, ‘Always You’ or the Rising Star remix of ‘Everlasting’?"
+   },
+   "image": {
+    "type": "none",
+    "note": "full-screen question page, no photo"
+   },
+   "layout": "no photo: question centred, big faint '?' and a comment cue as fillers, source small at the bottom",
+   "slide": 4
+  }
+ ],
+ "layout": {
+  "cover": {
+   "note": "whole page headline, photo 0 darkened behind it"
+  },
+  "story": {
+   "variant": "photo background + text panel",
+   "font": 30,
+   "panel_h": 590,
+   "points": 4,
+   "sents": [
+    "Armin van Buuren released the 2026 A State Of Trance Year Mix on 11 December 2026, delivering 120 tracks.",
+    "The mix, compiled for episode 1310 of his weekly radio show, opens with a spoken-word intro voiced by Pete Tong.",
+    "It includes contributions from Above & Beyond, Adam Beyer, Ferry Corsten and others, plus van Buuren’s own tracks like ‘Always You’.",
+    "The release caps a year marking the 25-year anniversary of the A State Of Trance brand."
+   ],
+   "empty_px": 0,
+   "empty_pct": 0.0,
+   "photo_index": 1,
+   "photo_ratio": 1.0,
+   "focus_y": 0.21,
+   "focus_x": 0.5,
+   "zoom": 1.0,
+   "focus_how": "Gemini: faces at this height"
+  },
+  "quote": {
+   "variant": "photo background + text panel",
+   "photo_index": 2,
+   "photo_ratio": 1.5,
+   "focus_y": 0.3,
+   "focus_x": 0.5,
+   "zoom": 1.0,
+   "focus_how": "rule: normal"
+  },
+  "final": {
+   "note": "no photo: full-screen question in the centre, big faint '?' and a comment cue as fillers"
+  }
+ },
+ "mentions": [
+  "@arminvanbuuren",
+  "@aboveandbeyond",
+  "@ferrycorsten",
+  "@paulvandyk",
+  "@realadambeyer"
+ ],
+ "hashtags": "#trance #arminvanbuuren #abovebeyond #electronicmusic #dj #hrtzculture",
+ "caption": "Armin van Buuren drops 120-track A State Of Trance Year Mix 2026\n\nArmin van Buuren’s 2026 A State Of Trance Year Mix drops with 120 tracks across two hours. The set, aired on episode 1310, opens with Pete Tong’s spoken-word intro and features artists like Above & Beyond and Adam Beyer. It also highlights van Buuren’s own productions, including ‘Always You’ with Richard Durand.\n\nWhich track do you prefer on the Year Mix, ‘Always You’ or the Rising Star remix of ‘Everlasting’?\n\nIn this story: @arminvanbuuren @aboveandbeyond @ferrycorsten @paulvandyk @realadambeyer\n\nSource: DJ Mag - https://djmag.com/news/armin-van-buuren-releases-120-track-state-of-trance-year-mix-2026\nPhotos: Deezer, Pixabay / Ostrovsky (stock)\nStock photos are illustrative and do not show the people in the news.\n\nFollow @hrtzculture for more.\n\n#trance #arminvanbuuren #abovebeyond #electronicmusic #dj #hrtzculture",
+ "caption_facebook": "Armin van Buuren drops 120-track A State Of Trance Year Mix 2026\n\nArmin van Buuren’s 2026 A State Of Trance Year Mix drops with 120 tracks across two hours. The set, aired on episode 1310, opens with Pete Tong’s spoken-word intro and features artists like Above & Beyond and Adam Beyer. It also highlights van Buuren’s own productions, including ‘Always You’ with Richard Durand.\n\nWhich track do you prefer on the Year Mix, ‘Always You’ or the Rising Star remix of ‘Everlasting’?\n\nIn this story: Armin van Buuren, Above & Beyond, Ferry Corsten, Paul van Dyk, Adam Beyer\n\nSource: DJ Mag - https://djmag.com/news/armin-van-buuren-releases-120-track-state-of-trance-year-mix-2026\nPhotos: Deezer, Pixabay / Ostrovsky (stock)\nStock photos are illustrative and do not show the people in the news.\n\nFollow HRTZ CULTURE for more.\n\n#trance #arminvanbuuren #abovebeyond"
+}
