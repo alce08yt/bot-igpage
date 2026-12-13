@@ -1,0 +1,113 @@
+{
+ "id": "cfd5c9a9b8d2",
+ "issue": "051",
+ "date": "2026-12-13",
+ "source": "DJ Mag Germany",
+ "article": "https://www.djmag.de/einzelnews/armin-van-buuren-asot-year-mix-2026",
+ "published_date": "2026-12-13 09:15:00+00:00",
+ "slides": [
+  {
+   "kind": "headline",
+   "text": {
+    "headline": "Home Music 120 Tracks in 120 Minuten: Armin van Buuren veröffentlicht seinen ASOT Year Mix 2026",
+    "subtitle": ""
+   },
+   "image": {
+    "type": "photo",
+    "photo_url": "https://media.djmag.de/2026/01/21011008/Carl-Cox-Dan-Reid-e1768954205790-2048x1229.jpg",
+    "credit": "Photo: courtesy of DJ Mag Germany, Deezer"
+   },
+   "layout": "headline big at the bottom, tag NEWS above it, photo darkened behind if there is one",
+   "slide": 1
+  },
+  {
+   "kind": "summary",
+   "text": [
+    "Dezember erschien nun bereits die 23.",
+    "Ganze 14 Tage verbrachte der Niederländer im Studio, um die 120 Titel miteinander zu mixen.",
+    "Musikalisch bildet der Mix die gesamte Bandbreite ab, für die A State of Trance mittlerweile steht."
+   ],
+   "image": {
+    "type": "photo",
+    "photo_url": "https://media.djmag.de/2026/02/25164036/amelie-lens-press-pic-2026-scaled-e1782336984440-2048x1136.jpg",
+    "credit": "Photo: courtesy of DJ Mag Germany, Deezer",
+    "article": "https://www.djmag.de/einzelnews/armin-van-buuren-asot-year-mix-2026",
+    "zoom": 1.0
+   },
+   "layout": "photo background, text panel at the bottom: tag THE STORY, then the points with purple squares",
+   "slide": 2
+  },
+  {
+   "kind": "context",
+   "text": "Neben melodischen Progressive-House-Produktionen und euphorischem Uplifting Trance finden sich auch Techno und schnellere, härtere Sounds in der Tracklist.",
+   "image": {
+    "type": "photo",
+    "photo_url": "https://cdn-images.dzcdn.net/images/artist/d0e284af11bc5053a1bdfa20d08f764e/1000x1000-000000-80-0-0.jpg",
+    "credit": "Photo: courtesy of DJ Mag Germany, Deezer",
+    "article": "https://www.djmag.de/einzelnews/armin-van-buuren-asot-year-mix-2026",
+    "zoom": 1.0
+   },
+   "layout": "photo background, text panel at the bottom: tag + one detail in bold",
+   "slide": 3
+  },
+  {
+   "kind": "source_and_question",
+   "text": {
+    "source": "DJ Mag Germany",
+    "link": "https://www.djmag.de/einzelnews/armin-van-buuren-asot-year-mix-2026",
+    "question": "Have you heard it yet? Tell us your favourite moment."
+   },
+   "image": {
+    "type": "none",
+    "note": "full-screen question page, no photo"
+   },
+   "layout": "no photo: question centred, big faint '?' and a comment cue as fillers, source small at the bottom",
+   "slide": 4
+  }
+ ],
+ "layout": {
+  "cover": {
+   "note": "whole page headline, photo 0 darkened behind it"
+  },
+  "story": {
+   "variant": "photo background + text panel",
+   "font": 44,
+   "panel_h": 579,
+   "points": 3,
+   "sents": [
+    "Dezember erschien nun bereits die 23.",
+    "Ganze 14 Tage verbrachte der Niederländer im Studio, um die 120 Titel miteinander zu mixen.",
+    "Musikalisch bildet der Mix die gesamte Bandbreite ab, für die A State of Trance mittlerweile steht."
+   ],
+   "empty_px": 0,
+   "empty_pct": 0.0,
+   "photo_index": 1,
+   "photo_ratio": 1.8,
+   "focus_y": 0.33,
+   "focus_x": 0.5,
+   "zoom": 1.0,
+   "focus_how": "Gemini: faces at this height"
+  },
+  "detail": {
+   "variant": "photo background + text panel",
+   "photo_index": 2,
+   "photo_ratio": 1.0,
+   "focus_y": 0.22,
+   "focus_x": 0.5,
+   "zoom": 1.0,
+   "focus_how": "Gemini: faces at this height"
+  },
+  "final": {
+   "note": "no photo: full-screen question in the centre, big faint '?' and a comment cue as fillers"
+  }
+ },
+ "mentions": [
+  "@arminvanbuuren",
+  "@aboveandbeyond",
+  "@ferrycorsten",
+  "@petetongofficial"
+ ],
+ "hashtags": "#upliftingtrance #techno #trance #arminvanbuuren #abovebeyond #electronicmusic #dj #hrtzculture",
+ "caption": "Home Music 120 Tracks in 120 Minuten: Armin van Buuren veröffentlicht seinen ASOT Year Mix 2026\n\nDezember erschien nun bereits die 23. Ganze 14 Tage verbrachte der Niederländer im Studio, um die 120 Titel miteinander zu mixen. Musikalisch bildet der Mix die gesamte Bandbreite ab, für die A State of Trance mittlerweile steht.\n\nHave you heard it yet? Tell us your favourite moment.\n\nIn this story: @arminvanbuuren @aboveandbeyond @ferrycorsten @petetongofficial\n\nSource: DJ Mag Germany - https://www.djmag.de/einzelnews/armin-van-buuren-asot-year-mix-2026\nPhotos: courtesy of DJ Mag Germany, Deezer\n\nFollow @hrtzculture for more.\n\n#upliftingtrance #techno #trance #arminvanbuuren #abovebeyond #electronicmusic #dj #hrtzculture",
+ "caption_facebook": "Home Music 120 Tracks in 120 Minuten: Armin van Buuren veröffentlicht seinen ASOT Year Mix 2026\n\nDezember erschien nun bereits die 23. Ganze 14 Tage verbrachte der Niederländer im Studio, um die 120 Titel miteinander zu mixen. Musikalisch bildet der Mix die gesamte Bandbreite ab, für die A State of Trance mittlerweile steht.\n\nHave you heard it yet? Tell us your favourite moment.\n\nIn this story: Armin van Buuren, Above & Beyond, Ferry Corsten, Pete Tong\n\nSource: DJ Mag Germany - https://www.djmag.de/einzelnews/armin-van-buuren-asot-year-mix-2026\nPhotos: courtesy of DJ Mag Germany, Deezer\n\nFollow HRTZ CULTURE for more.\n\n#upliftingtrance #techno #trance"
+}
