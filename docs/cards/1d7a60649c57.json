@@ -1,7 +1,7 @@
 {
  "id": "1d7a60649c57",
  "issue": "052",
- "date": "2026-12-14",
+ "date": "2026-12-15",
  "source": "Έθνος",
  "article": "https://www.ethnos.gr/music/article/437339/anagenesispresentsxmaspsytrancetaxristoygennaapoktoynpsytrancediastash",
  "published_date": "2026-12-13 13:16:00+00:00",
@@ -14,7 +14,7 @@
    },
    "image": {
     "type": "photo",
-    "photo_url": "https://pixabay.com/get/gca0eb6c65f14dff1735e4e27984e70aab536338c4c90486266a2bc2330318f1f2ac84fdf59413730f8421b3bde31c337bb4392908a714eb82de962b4e99d4487_1280.jpg",
+    "photo_url": "https://pixabay.com/get/g4649c0123fd4540441b414abf919b8c56d2c3df27a89e1844aecd0c6e11ec416c2e289a60b20adf96ec89c0adc7d4bf001b260bea9b6ed6b6d11b6d401dda5aa_1280.jpg",
     "credit": "Photo: Pixabay / ktphotography (stock), Pixabay / Pexels (stock)"
    },
    "layout": "headline big at the bottom, tag NEWS above it, photo darkened behind if there is one",
@@ -27,7 +27,7 @@
    ],
    "image": {
     "type": "photo",
-    "photo_url": "https://pixabay.com/get/ge799f81fb94abd71837cc8b68813c6832f232848a4d783f1abae3e529593f864575b83133e5e404c5f4ccf0c101912ef5817c2aada8a2c5793b48017a7655af0_1280.jpg",
+    "photo_url": "https://pixabay.com/get/gbbec1ee24d67032cc1396be2b4671e9176dc499a81fb490c85be211b95386d0d709629b243d583b79cace937cecc0d400a7b419004678a58727e17ac963c0e5f_1280.jpg",
     "credit": "Photo: Pixabay / ktphotography (stock), Pixabay / Pexels (stock)",
     "article": "https://www.ethnos.gr/music/article/437339/anagenesispresentsxmaspsytrancetaxristoygennaapoktoynpsytrancediastash",
     "zoom": 1.0
@@ -66,7 +66,7 @@
    "empty_pct": 0.0,
    "photo_index": 1,
    "photo_ratio": 1.5,
-   "focus_y": 0.23,
+   "focus_y": 0.22,
    "focus_x": 0.5,
    "zoom": 1.0,
    "focus_how": "Gemini: faces at this height"
