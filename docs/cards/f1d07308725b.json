@@ -1,0 +1,108 @@
+{
+ "id": "f1d07308725b",
+ "issue": "057",
+ "date": "2026-12-17",
+ "source": "Αθηνόραμα",
+ "article": "https://www.athinorama.gr/music/3082890/x-mas-psytrance-kai-xoros-mexri-to-proi/",
+ "published_date": "2026-12-17 05:00:00+00:00",
+ "slides": [
+  {
+   "kind": "headline",
+   "text": {
+    "headline": "X-MAS Psytrance και χορός μέχρι το πρωί στο Playroom",
+    "subtitle": ""
+   },
+   "image": {
+    "type": "photo",
+    "photo_url": "https://cdn-images.dzcdn.net/images/artist/e1f6100201baa92ae862b8019eea282b/1000x1000-000000-80-0-0.jpg",
+    "credit": "Photo: Deezer, Pixabay / 453169 (stock), Pixabay / Pexels (stock)"
+   },
+   "layout": "headline big at the bottom, tag NEWS above it, photo darkened behind if there is one",
+   "slide": 1
+  },
+  {
+   "kind": "summary",
+   "text": [
+    "Αλλιώτικα Χριστούγεννα με X-MAS PSYTRANCE night-to-morning party, το Σάββατο 26 Δεκεμβρίου 2026, στο Γκάζι.",
+    "Μια ξεχωριστή χριστουγεννιάτικη νύχτα που έχει σαν στόχο της να εξελιχθεί σε ένα δυνατό night-to-morning party.",
+    "Κορυφαία ονόματα της διεθνούς και εγχώριας psytrance σκηνής, εντυπωσιακά visuals, εκρηκτικά dance performances και ασταμάτητο ρυθμό μέχρι το πρωί."
+   ],
+   "image": {
+    "type": "photo",
+    "photo_url": "https://pixabay.com/get/gfd6103f620fc0191b5801906805556e2dd240320126b4e16d0ec5b3707279ba64445093d9168c3a64a6d88a5d4d28965f22b68923229bd6adbc1680dbc25369d_1280.jpg",
+    "credit": "Photo: Deezer, Pixabay / 453169 (stock), Pixabay / Pexels (stock)",
+    "article": "https://www.athinorama.gr/music/3082890/x-mas-psytrance-kai-xoros-mexri-to-proi/",
+    "zoom": 1.0
+   },
+   "layout": "photo background, text panel at the bottom: tag THE STORY, then the points with purple squares",
+   "slide": 2
+  },
+  {
+   "kind": "context",
+   "text": "Στο επίκεντρο της βραδιάς βρίσκονται τρεις διεθνείς headliners που εκπροσωπούν διαφορετικές εκφράσεις του ψυχεδελικού ήχου.",
+   "image": {
+    "type": "photo",
+    "photo_url": "https://pixabay.com/get/ga7f46887099521e25139ebd3c058554c3a0a5eef1a33695d36973f1321def04ee353136af916ac9681400f84536063bd5a22a322ebd41bb34e0ef6620dcd76a8_1280.jpg",
+    "credit": "Photo: Deezer, Pixabay / 453169 (stock), Pixabay / Pexels (stock)",
+    "article": "https://www.athinorama.gr/music/3082890/x-mas-psytrance-kai-xoros-mexri-to-proi/",
+    "zoom": 1.0
+   },
+   "layout": "photo background, text panel at the bottom: tag + one detail in bold",
+   "slide": 3
+  },
+  {
+   "kind": "source_and_question",
+   "text": {
+    "source": "Αθηνόραμα",
+    "link": "https://www.athinorama.gr/music/3082890/x-mas-psytrance-kai-xoros-mexri-to-proi/",
+    "question": "Are you going? Tag who you are going with."
+   },
+   "image": {
+    "type": "none",
+    "note": "full-screen question page, no photo"
+   },
+   "layout": "no photo: question centred, big faint '?' and a comment cue as fillers, source small at the bottom",
+   "slide": 4
+  }
+ ],
+ "layout": {
+  "cover": {
+   "note": "whole page headline, photo 0 darkened behind it"
+  },
+  "story": {
+   "variant": "photo background + text panel",
+   "font": 32,
+   "panel_h": 590,
+   "points": 3,
+   "sents": [
+    "Αλλιώτικα Χριστούγεννα με X-MAS PSYTRANCE night-to-morning party, το Σάββατο 26 Δεκεμβρίου 2026, στο Γκάζι.",
+    "Μια ξεχωριστή χριστουγεννιάτικη νύχτα που έχει σαν στόχο της να εξελιχθεί σε ένα δυνατό night-to-morning party.",
+    "Κορυφαία ονόματα της διεθνούς και εγχώριας psytrance σκηνής, εντυπωσιακά visuals, εκρηκτικά dance performances και ασταμάτητο ρυθμό μέχρι το πρωί."
+   ],
+   "empty_px": 0,
+   "empty_pct": 0.0,
+   "photo_index": 1,
+   "photo_ratio": 1.5,
+   "focus_y": 0.3,
+   "focus_x": 0.5,
+   "zoom": 1.0,
+   "focus_how": "rule: normal"
+  },
+  "detail": {
+   "variant": "photo background + text panel",
+   "photo_index": 2,
+   "photo_ratio": 0.67,
+   "focus_y": 0.3,
+   "focus_x": 0.5,
+   "zoom": 1.0,
+   "focus_how": "rule: normal"
+  },
+  "final": {
+   "note": "no photo: full-screen question in the centre, big faint '?' and a comment cue as fillers"
+  }
+ },
+ "mentions": [],
+ "hashtags": "#psytrance #xmaspsytrance #playroom #electronicmusic #dj #hrtzculture",
+ "caption": "X-MAS Psytrance και χορός μέχρι το πρωί στο Playroom\n\nΑλλιώτικα Χριστούγεννα με X-MAS PSYTRANCE night-to-morning party, το Σάββατο 26 Δεκεμβρίου 2026, στο Γκάζι. Μια ξεχωριστή χριστουγεννιάτικη νύχτα που έχει σαν στόχο της να εξελιχθεί σε ένα δυνατό night-to-morning party. Κορυφαία ονόματα της διεθνούς και εγχώριας psytrance σκηνής, εντυπωσιακά visuals, εκρηκτικά dance performances και ασταμάτητο ρυθμό μέχρι το πρωί.\n\nAre you going? Tag who you are going with.\n\nSource: Αθηνόραμα - https://www.athinorama.gr/music/3082890/x-mas-psytrance-kai-xoros-mexri-to-proi/\nPhotos: Deezer, Pixabay / 453169 (stock), Pixabay / Pexels (stock)\nStock photos are illustrative and do not show the people in the news.\n\nFollow @hrtzculture for more.\n\n#psytrance #xmaspsytrance #playroom #electronicmusic #dj #hrtzculture",
+ "caption_facebook": "X-MAS Psytrance και χορός μέχρι το πρωί στο Playroom\n\nΑλλιώτικα Χριστούγεννα με X-MAS PSYTRANCE night-to-morning party, το Σάββατο 26 Δεκεμβρίου 2026, στο Γκάζι. Μια ξεχωριστή χριστουγεννιάτικη νύχτα που έχει σαν στόχο της να εξελιχθεί σε ένα δυνατό night-to-morning party. Κορυφαία ονόματα της διεθνούς και εγχώριας psytrance σκηνής, εντυπωσιακά visuals, εκρηκτικά dance performances και ασταμάτητο ρυθμό μέχρι το πρωί.\n\nAre you going? Tag who you are going with.\n\nSource: Αθηνόραμα - https://www.athinorama.gr/music/3082890/x-mas-psytrance-kai-xoros-mexri-to-proi/\nPhotos: Deezer, Pixabay / 453169 (stock), Pixabay / Pexels (stock)\nStock photos are illustrative and do not show the people in the news.\n\nFollow HRTZ CULTURE for more.\n\n#psytrance #xmaspsytrance #playroom"
+}
