@@ -1,0 +1,94 @@
+{
+ "id": "f838b12c993d",
+ "issue": "084",
+ "date": "2026-12-21",
+ "source": "Beatportal",
+ "article": "https://www.beatportal.com/articles/1762594-we-belong-here-miami-unveils-2027-lineup-above-beyond-pawsa-sg-lewis-and-more",
+ "published_date": "2026-12-18 05:26:58+00:00",
+ "slides": [
+  {
+   "kind": "headline",
+   "text": {
+    "headline": "We Belong Here Miami announces 2027 lineup and new festival features",
+    "subtitle": "The boutique festival returns to Historic Virginia Key Beach Park Feb 26-28 with headliners Above & Beyond, Alok, Disco Lines and more."
+   },
+   "image": {
+    "type": "photo",
+    "photo_url": "https://cdn-images.dzcdn.net/images/artist/a159a05bd05255371563fb0ecdbe2016/1000x1000-000000-80-0-0.jpg",
+    "credit": "Photo: Deezer"
+   },
+   "layout": "headline big at the bottom, tag NEWS above it, photo darkened behind if there is one",
+   "slide": 1
+  },
+  {
+   "kind": "summary",
+   "text": [
+    "We Belong Here Miami unveils its 2027 lineup for the Feb 26-28 festival at Historic Virginia Key Beach Park.",
+    "Headliners include Above & Beyond, Alok, Disco Lines, Eli Brown, PAWSA and SG Lewis.",
+    "Stage takeovers come from Anjunadeep and Dreamland Pride, and festival hours shift to 4 p.m.–midnight.",
+    "New Diamond Admission tier and boat-shuttle entry aim to broaden attendee experience."
+   ],
+   "image": {
+    "type": "photo",
+    "photo_url": "https://cdn-images.dzcdn.net/images/artist/2fd7529af23904e6634194c5b6f4def5/1000x1000-000000-80-0-0.jpg",
+    "credit": "Photo: Deezer",
+    "article": "https://www.beatportal.com/articles/1762594-we-belong-here-miami-unveils-2027-lineup-above-beyond-pawsa-sg-lewis-and-more",
+    "zoom": 1.0
+   },
+   "layout": "photo background, text panel at the bottom: tag THE STORY, then the points with purple squares",
+   "slide": 2
+  },
+  {
+   "kind": "source_and_question",
+   "text": {
+    "source": "Beatportal",
+    "link": "https://www.beatportal.com/articles/1762594-we-belong-here-miami-unveils-2027-lineup-above-beyond-pawsa-sg-lewis-and-more",
+    "question": "Above & Beyond or Alok: which headliner excites you more for We Belong Here Miami 2027?"
+   },
+   "image": {
+    "type": "none",
+    "note": "full-screen question page, no photo"
+   },
+   "layout": "no photo: question centred, big faint '?' and a comment cue as fillers, source small at the bottom",
+   "slide": 3
+  }
+ ],
+ "layout": {
+  "cover": {
+   "note": "whole page headline, photo 0 darkened behind it"
+  },
+  "story": {
+   "variant": "photo background + text panel",
+   "font": 32,
+   "panel_h": 569,
+   "points": 4,
+   "sents": [
+    "We Belong Here Miami unveils its 2027 lineup for the Feb 26-28 festival at Historic Virginia Key Beach Park.",
+    "Headliners include Above & Beyond, Alok, Disco Lines, Eli Brown, PAWSA and SG Lewis.",
+    "Stage takeovers come from Anjunadeep and Dreamland Pride, and festival hours shift to 4 p.m.–midnight.",
+    "New Diamond Admission tier and boat-shuttle entry aim to broaden attendee experience."
+   ],
+   "empty_px": 0,
+   "empty_pct": 0.0,
+   "photo_index": 1,
+   "photo_ratio": 1.0,
+   "focus_y": 0.54,
+   "focus_x": 0.5,
+   "zoom": 1.0,
+   "focus_how": "Gemini: faces at this height"
+  },
+  "final": {
+   "note": "no photo: full-screen question in the centre, big faint '?' and a comment cue as fillers"
+  }
+ },
+ "mentions": [
+  "@webelonghere.world",
+  "@aboveandbeyond",
+  "@alok",
+  "@pawsaofficial",
+  "@elibrownbeats"
+ ],
+ "hashtags": "#electronicmusic #webelonghere #abovebeyond #dj #hrtzculture",
+ "caption": "We Belong Here Miami announces 2027 lineup and new festival features\n\nWe Belong Here Miami returns to Historic Virginia Key Beach Park from Feb 26-28, 2027. The lineup features Above & Beyond, Alok, Disco Lines and more, with Anjunadeep and Dreamland Pride curating stage takeovers. New Diamond Admission and a boat-shuttle option expand the festival’s offerings.\n\nAbove & Beyond or Alok: which headliner excites you more for We Belong Here Miami 2027?\n\nIn this story: @webelonghere.world @aboveandbeyond @alok @pawsaofficial @elibrownbeats\n\nSource: Beatportal - https://www.beatportal.com/articles/1762594-we-belong-here-miami-unveils-2027-lineup-above-beyond-pawsa-sg-lewis-and-more\nPhotos: Deezer\n\nFollow @hrtzculture for more.\n\n#electronicmusic #webelonghere #abovebeyond #dj #hrtzculture",
+ "caption_facebook": "We Belong Here Miami announces 2027 lineup and new festival features\n\nWe Belong Here Miami returns to Historic Virginia Key Beach Park from Feb 26-28, 2027. The lineup features Above & Beyond, Alok, Disco Lines and more, with Anjunadeep and Dreamland Pride curating stage takeovers. New Diamond Admission and a boat-shuttle option expand the festival’s offerings.\n\nAbove & Beyond or Alok: which headliner excites you more for We Belong Here Miami 2027?\n\nIn this story: We Belong Here, Above & Beyond, Alok, PAWSA, Eli Brown\n\nSource: Beatportal - https://www.beatportal.com/articles/1762594-we-belong-here-miami-unveils-2027-lineup-above-beyond-pawsa-sg-lewis-and-more\nPhotos: Deezer\n\nFollow HRTZ CULTURE for more.\n\n#electronicmusic #webelonghere #abovebeyond"
+}
