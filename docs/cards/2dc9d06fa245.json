@@ -1,0 +1,106 @@
+{
+ "id": "2dc9d06fa245",
+ "issue": "102",
+ "date": "2026-12-24",
+ "source": "Voyage LA Magazine",
+ "article": "https://voyagela.com/interview/rising-stars-meet-dave-correa-of-redondo-beach",
+ "published_date": "2026-12-22 14:13:29+00:00",
+ "slides": [
+  {
+   "kind": "headline",
+   "text": {
+    "headline": "Dave Correa launches HIWATER project, returns to melodic techno",
+    "subtitle": "After a decade away, the New York-born DJ re-emerges from Los Angeles with a darker melodic techno sound."
+   },
+   "image": {
+    "type": "photo",
+    "photo_url": "https://cdn.voyagela.com/wp-content/uploads/2026/12/c-1797485027349-personal_1797485027231_1797485027231_dave_correa_hiwater-2027-press.png",
+    "credit": "Photo: courtesy of Voyage LA Magazine"
+   },
+   "layout": "headline big at the bottom, tag NEWS above it, photo darkened behind if there is one",
+   "slide": 1
+  },
+  {
+   "kind": "summary",
+   "text": [
+    "Dave Correa revived his music career in the past year by launching the HIWATER project, focusing on melodic techno.",
+    "He performed at Insomniac’s Escape Halloween and toured several US cities for the first time."
+   ],
+   "image": {
+    "type": "photo",
+    "photo_url": "https://cdn.voyagela.com/wp-content/uploads/2026/12/c-1797485065133-1797485065036_dave_correa_hiwater-121925-09166.jpg",
+    "credit": "Photo: courtesy of Voyage LA Magazine",
+    "article": "https://voyagela.com/interview/rising-stars-meet-dave-correa-of-redondo-beach",
+    "zoom": 1.0
+   },
+   "layout": "photo background, text panel at the bottom: tag THE STORY, then the points with purple squares",
+   "slide": 2
+  },
+  {
+   "kind": "context",
+   "text": "Correa says his music keeps the emotion of trance while exploring the darker, heavier side of melodic techno.",
+   "image": {
+    "type": "photo",
+    "photo_url": "https://cdn.voyagela.com/wp-content/uploads/2026/12/c-1797485065134-1797485065036_dave_correa_incognito-32026-05993.jpg",
+    "credit": "Photo: courtesy of Voyage LA Magazine",
+    "article": "https://voyagela.com/interview/rising-stars-meet-dave-correa-of-redondo-beach",
+    "zoom": 1.0
+   },
+   "layout": "photo background, text panel at the bottom: tag + one detail in bold",
+   "slide": 3
+  },
+  {
+   "kind": "source_and_question",
+   "text": {
+    "source": "Voyage LA Magazine",
+    "link": "https://voyagela.com/interview/rising-stars-meet-dave-correa-of-redondo-beach",
+    "question": "Have you heard it yet? Tell us your favourite moment."
+   },
+   "image": {
+    "type": "none",
+    "note": "full-screen question page, no photo"
+   },
+   "layout": "no photo: question centred, big faint '?' and a comment cue as fillers, source small at the bottom",
+   "slide": 4
+  }
+ ],
+ "layout": {
+  "cover": {
+   "note": "whole page headline, photo 0 darkened behind it"
+  },
+  "story": {
+   "variant": "photo background + text panel",
+   "font": 48,
+   "panel_h": 594,
+   "points": 2,
+   "sents": [
+    "Dave Correa revived his music career in the past year by launching the HIWATER project, focusing on melodic techno.",
+    "He performed at Insomniac’s Escape Halloween and toured several US cities for the first time."
+   ],
+   "empty_px": 0,
+   "empty_pct": 0.0,
+   "photo_index": 1,
+   "photo_ratio": 1.78,
+   "focus_y": 0.3,
+   "focus_x": 0.5,
+   "zoom": 1.0,
+   "focus_how": "rule: normal"
+  },
+  "detail": {
+   "variant": "photo background + text panel",
+   "photo_index": 2,
+   "photo_ratio": 1.78,
+   "focus_y": 0.3,
+   "focus_x": 0.5,
+   "zoom": 1.0,
+   "focus_how": "rule: normal"
+  },
+  "final": {
+   "note": "no photo: full-screen question in the centre, big faint '?' and a comment cue as fillers"
+  }
+ },
+ "mentions": [],
+ "hashtags": "#techno #trance #davecorrea #hiwater #electronicmusic #dj #hrtzculture",
+ "caption": "Dave Correa launches HIWATER project, returns to melodic techno\n\nDave Correa, originally from New York, relaunched his career from Los Angeles with the HIWATER melodic techno project. He recently played Insomniac’s Escape Halloween and toured multiple US cities. Correa also runs the Hell or HIWATER show on DI.FM, where he premieres his own tracks.\n\nHave you heard it yet? Tell us your favourite moment.\n\nSource: Voyage LA Magazine - https://voyagela.com/interview/rising-stars-meet-dave-correa-of-redondo-beach\nPhotos: courtesy of Voyage LA Magazine\n\nFollow @hrtzculture for more.\n\n#techno #trance #davecorrea #hiwater #electronicmusic #dj #hrtzculture",
+ "caption_facebook": "Dave Correa launches HIWATER project, returns to melodic techno\n\nDave Correa, originally from New York, relaunched his career from Los Angeles with the HIWATER melodic techno project. He recently played Insomniac’s Escape Halloween and toured multiple US cities. Correa also runs the Hell or HIWATER show on DI.FM, where he premieres his own tracks.\n\nHave you heard it yet? Tell us your favourite moment.\n\nSource: Voyage LA Magazine - https://voyagela.com/interview/rising-stars-meet-dave-correa-of-redondo-beach\nPhotos: courtesy of Voyage LA Magazine\n\nFollow HRTZ CULTURE for more.\n\n#techno #trance #davecorrea"
+}
