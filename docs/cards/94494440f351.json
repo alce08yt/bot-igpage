@@ -1,0 +1,82 @@
+{
+ "id": "94494440f351",
+ "issue": "105",
+ "date": "2026-12-25",
+ "source": "YouTube",
+ "article": "https://youtu.be/R_1GVyx-CTo?is=HoM7Kuhb2jsbVLQ5",
+ "published_date": "2026-12-25 10:49:56+00:00",
+ "slides": [
+  {
+   "kind": "headline",
+   "text": {
+    "headline": "AI Trance",
+    "subtitle": ""
+   },
+   "image": {
+    "type": "photo",
+    "photo_url": "https://pixabay.com/get/gf6588f3ed0bbd6a4764c9fb414d7b9cd0cc4824d895a4808f40eaf0a8fed5761daa3e53e69ed623e8491eefd883822f415d4ce66ae1e9a8a1118f314d85392b2_1280.jpg",
+    "credit": "Photo: Pixabay / Serpae (stock), Pixabay / Ostrovsky (stock)"
+   },
+   "layout": "headline big at the bottom, tag NEWS above it, photo darkened behind if there is one",
+   "slide": 1
+  },
+  {
+   "kind": "summary",
+   "text": [
+    "Enjoy the videos and music you love, upload original content, and share it all with friends, family, and the world on YouTube."
+   ],
+   "image": {
+    "type": "photo",
+    "photo_url": "https://pixabay.com/get/ga760d2eb9c3d31b9c421098b9df36cd18af37f07305cc1b90f85c143a3a07af672193849c5ee43cc3137dc4f2564b80ea5bfc09fcf9fe523bebdec44444e0930_1280.jpg",
+    "credit": "Photo: Pixabay / Serpae (stock), Pixabay / Ostrovsky (stock)",
+    "article": "https://youtu.be/R_1GVyx-CTo?is=HoM7Kuhb2jsbVLQ5",
+    "zoom": 1.0
+   },
+   "layout": "photo background, text panel at the bottom: tag THE STORY, then the points with purple squares",
+   "slide": 2
+  },
+  {
+   "kind": "source_and_question",
+   "text": {
+    "source": "YouTube",
+    "link": "https://youtu.be/R_1GVyx-CTo?is=HoM7Kuhb2jsbVLQ5",
+    "question": "What do you make of this? Tell us below."
+   },
+   "image": {
+    "type": "none",
+    "note": "full-screen question page, no photo"
+   },
+   "layout": "no photo: question centred, big faint '?' and a comment cue as fillers, source small at the bottom",
+   "slide": 3
+  }
+ ],
+ "layout": {
+  "cover": {
+   "note": "whole page headline, photo 0 darkened behind it"
+  },
+  "story": {
+   "variant": "photo background + text panel",
+   "font": 60,
+   "panel_h": 530,
+   "points": 1,
+   "sents": [
+    "Enjoy the videos and music you love, upload original content, and share it all with friends, family, and the world on YouTube."
+   ],
+   "empty_px": 0,
+   "empty_pct": 0.0,
+   "photo_index": 1,
+   "photo_ratio": 1.5,
+   "focus_y": 0.54,
+   "focus_x": 0.5,
+   "zoom": 1.0,
+   "focus_how": "Gemini: faces at this height"
+  },
+  "final": {
+   "note": "no photo: full-screen question in the centre, big faint '?' and a comment cue as fillers"
+  }
+ },
+ "mentions": [],
+ "hashtags": "#trance #aitrance #electronicmusic #dj #hrtzculture",
+ "caption": "AI Trance\n\nEnjoy the videos and music you love, upload original content, and share it all with friends, family, and the world on YouTube.\n\nWhat do you make of this? Tell us below.\n\nSource: YouTube - https://youtu.be/R_1GVyx-CTo?is=HoM7Kuhb2jsbVLQ5\nPhotos: Pixabay / Serpae (stock), Pixabay / Ostrovsky (stock)\nStock photos are illustrative and do not show the people in the news.\n\nFollow @hrtzculture for more.\n\n#trance #aitrance #electronicmusic #dj #hrtzculture",
+ "caption_facebook": "AI Trance\n\nEnjoy the videos and music you love, upload original content, and share it all with friends, family, and the world on YouTube.\n\nWhat do you make of this? Tell us below.\n\nSource: YouTube - https://youtu.be/R_1GVyx-CTo?is=HoM7Kuhb2jsbVLQ5\nPhotos: Pixabay / Serpae (stock), Pixabay / Ostrovsky (stock)\nStock photos are illustrative and do not show the people in the news.\n\nFollow HRTZ CULTURE for more.\n\n#trance #aitrance #electronicmusic"
+}
