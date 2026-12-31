@@ -1,0 +1,111 @@
+{
+ "id": "631cdb887dc4",
+ "issue": "132",
+ "date": "2026-12-31",
+ "source": "EDMTunes",
+ "article": "https://www.edmtunes.com/2026/12/31/armin-van-buuren-isabel-usher-ev-south-west-north-east-spijt-komt-later/",
+ "published_date": "2026-12-31 14:29:45+00:00",
+ "slides": [
+  {
+   "kind": "headline",
+   "text": {
+    "headline": "Armin van Buuren teams with Isabèl Usher and EV on South West North East",
+    "subtitle": "The trio released the reworked track on 30 December via Armada Music, blending Dutch pop, UK rap and club energy."
+   },
+   "image": {
+    "type": "photo",
+    "photo_url": "https://cdn-images.dzcdn.net/images/artist/d0e284af11bc5053a1bdfa20d08f764e/1000x1000-000000-80-0-0.jpg",
+    "credit": "Photo: Deezer, Pixabay / StockSnap (stock), Pixabay / AJEL (stock)"
+   },
+   "layout": "headline big at the bottom, tag NEWS above it, photo darkened behind if there is one",
+   "slide": 1
+  },
+  {
+   "kind": "summary",
+   "text": [
+    "Armin van Buuren, Isabèl Usher and EV released the rework ‘South West North East (Spijt Komt Later)’ on 30 December through Armada Music.",
+    "The track runs at 136 BPM and features punchy production with rolling rhythms.",
+    "It reworks Usher’s Dutch hit ‘Spijt Komt Later’, adding EV’s UK rap verses and previewing a live set at A State of Trance Rotterdam in February 2027."
+   ],
+   "image": {
+    "type": "photo",
+    "photo_url": "https://pixabay.com/get/gb415f8a1c3bb2b7d106b6ff9ca5f483245adc519138099dc9f9c331f8c89558f485e428184a9a1e470c89564bec015f811b0f6d143ffea642c398a43a6e8b8a2_1280.jpg",
+    "credit": "Photo: Deezer, Pixabay / StockSnap (stock), Pixabay / AJEL (stock)",
+    "article": "https://www.edmtunes.com/2026/12/31/armin-van-buuren-isabel-usher-ev-south-west-north-east-spijt-komt-later/",
+    "zoom": 1.0
+   },
+   "layout": "photo background, text panel at the bottom: tag THE STORY, then the points with purple squares",
+   "slide": 2
+  },
+  {
+   "kind": "context",
+   "text": "The collaboration merges Dutch vocals, UK rap delivery and Armin’s club-oriented production for a festival-ready anthem.",
+   "image": {
+    "type": "photo",
+    "photo_url": "https://pixabay.com/get/g42a5b3e277a11722b0ccc9aa0956d9ab22b17a2bc580d99778dbdc7102379b7fad84930818b5cb3e56e248fe9238087172eed915bfafe5bd8c454f6964ba395e_1280.jpg",
+    "credit": "Photo: Deezer, Pixabay / StockSnap (stock), Pixabay / AJEL (stock)",
+    "article": "https://www.edmtunes.com/2026/12/31/armin-van-buuren-isabel-usher-ev-south-west-north-east-spijt-komt-later/",
+    "zoom": 1.0
+   },
+   "layout": "photo background, text panel at the bottom: tag + one detail in bold",
+   "slide": 3
+  },
+  {
+   "kind": "source_and_question",
+   "text": {
+    "source": "EDMTunes",
+    "link": "https://www.edmtunes.com/2026/12/31/armin-van-buuren-isabel-usher-ev-south-west-north-east-spijt-komt-later/",
+    "question": "Which element defines the track more: Isabèl Usher’s Dutch hook or EV’s UK rap verses?"
+   },
+   "image": {
+    "type": "none",
+    "note": "full-screen question page, no photo"
+   },
+   "layout": "no photo: question centred, big faint '?' and a comment cue as fillers, source small at the bottom",
+   "slide": 4
+  }
+ ],
+ "layout": {
+  "cover": {
+   "note": "whole page headline, photo 0 darkened behind it"
+  },
+  "story": {
+   "variant": "photo background + text panel",
+   "font": 36,
+   "panel_h": 594,
+   "points": 3,
+   "sents": [
+    "Armin van Buuren, Isabèl Usher and EV released the rework ‘South West North East (Spijt Komt Later)’ on 30 December through Armada Music.",
+    "The track runs at 136 BPM and features punchy production with rolling rhythms.",
+    "It reworks Usher’s Dutch hit ‘Spijt Komt Later’, adding EV’s UK rap verses and previewing a live set at A State of Trance Rotterdam in February 2027."
+   ],
+   "empty_px": 0,
+   "empty_pct": 0.0,
+   "photo_index": 1,
+   "photo_ratio": 1.7,
+   "focus_y": 0.3,
+   "focus_x": 0.5,
+   "zoom": 1.0,
+   "focus_how": "rule: normal"
+  },
+  "detail": {
+   "variant": "photo background + text panel",
+   "photo_index": 2,
+   "photo_ratio": 1.5,
+   "focus_y": 0.3,
+   "focus_x": 0.5,
+   "zoom": 1.0,
+   "focus_how": "rule: normal"
+  },
+  "final": {
+   "note": "no photo: full-screen question in the centre, big faint '?' and a comment cue as fillers"
+  }
+ },
+ "mentions": [
+  "@arminvanbuuren",
+  "@asotlive"
+ ],
+ "hashtags": "#electronicmusic #arminvanbuuren #isabelusher #dj #hrtzculture",
+ "caption": "Armin van Buuren teams with Isabèl Usher and EV on South West North East\n\nArmin van Buuren, Isabèl Usher and EV dropped ‘South West North East (Spijt Komt Later)’ on 30 December via Armada Music. The 136 BPM rework blends the original Dutch chorus with EV’s gritty UK rap, delivering a peak-time club vibe. The pair will also perform the track at A State of Trance in Rotterdam in February 2027.\n\nWhich element defines the track more: Isabèl Usher’s Dutch hook or EV’s UK rap verses?\n\nIn this story: @arminvanbuuren @asotlive\n\nSource: EDMTunes - https://www.edmtunes.com/2026/12/31/armin-van-buuren-isabel-usher-ev-south-west-north-east-spijt-komt-later/\nPhotos: Deezer, Pixabay / StockSnap (stock), Pixabay / AJEL (stock)\nStock photos are illustrative and do not show the people in the news.\n\nFollow @hrtzculture for more.\n\n#electronicmusic #arminvanbuuren #isabelusher #dj #hrtzculture",
+ "caption_facebook": "Armin van Buuren teams with Isabèl Usher and EV on South West North East\n\nArmin van Buuren, Isabèl Usher and EV dropped ‘South West North East (Spijt Komt Later)’ on 30 December via Armada Music. The 136 BPM rework blends the original Dutch chorus with EV’s gritty UK rap, delivering a peak-time club vibe. The pair will also perform the track at A State of Trance in Rotterdam in February 2027.\n\nWhich element defines the track more: Isabèl Usher’s Dutch hook or EV’s UK rap verses?\n\nIn this story: Armin van Buuren, A State of Trance\n\nSource: EDMTunes - https://www.edmtunes.com/2026/12/31/armin-van-buuren-isabel-usher-ev-south-west-north-east-spijt-komt-later/\nPhotos: Deezer, Pixabay / StockSnap (stock), Pixabay / AJEL (stock)\nStock photos are illustrative and do not show the people in the news.\n\nFollow HRTZ CULTURE for more.\n\n#electronicmusic #arminvanbuuren #isabelusher"
+}
