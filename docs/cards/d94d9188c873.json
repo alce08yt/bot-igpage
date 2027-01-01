@@ -1,0 +1,86 @@
+{
+ "id": "d94d9188c873",
+ "issue": "134",
+ "date": "2027-01-01",
+ "source": "The Star",
+ "article": "https://www.thestar.co.uk/retro/remembering-gatecrashers-epic-millennium-eve-party-at-don-valley-9517142",
+ "published_date": "2026-12-31 05:00:00+00:00",
+ "slides": [
+  {
+   "kind": "headline",
+   "text": {
+    "headline": "Gatecrasher marks 26 years since Don Valley Millennium Eve party",
+    "subtitle": ""
+   },
+   "image": {
+    "type": "photo",
+    "photo_url": "https://cdn-images.dzcdn.net/images/artist/91ae79c829c8ee322c173eef9fcff305/1000x1000-000000-80-0-0.jpg",
+    "credit": "Photo: Deezer"
+   },
+   "layout": "headline big at the bottom, tag NEWS above it, photo darkened behind if there is one",
+   "slide": 1
+  },
+  {
+   "kind": "summary",
+   "text": [
+    "Gatecrasher hosted 25,000 clubbers at Sheffield's Don Valley Stadium for its Millennium Eve event.",
+    "Performances across the night included sets from Paul Oakenfold, Sasha, Paul Van Dyk, Judge Jules and Sonique."
+   ],
+   "image": {
+    "type": "photo",
+    "photo_url": "https://cdn-images.dzcdn.net/images/artist/5294e68e9ef4f0359237935a4b8388f2/1000x1000-000000-80-0-0.jpg",
+    "credit": "Photo: Deezer",
+    "article": "https://www.thestar.co.uk/retro/remembering-gatecrashers-epic-millennium-eve-party-at-don-valley-9517142",
+    "zoom": 1.0
+   },
+   "layout": "photo background, text panel at the bottom: tag THE STORY, then the points with purple squares",
+   "slide": 2
+  },
+  {
+   "kind": "source_and_question",
+   "text": {
+    "source": "The Star",
+    "link": "https://www.thestar.co.uk/retro/remembering-gatecrashers-epic-millennium-eve-party-at-don-valley-9517142",
+    "question": "Which set would you prefer to hear: Paul Oakenfold or Paul Van Dyk?"
+   },
+   "image": {
+    "type": "none",
+    "note": "full-screen question page, no photo"
+   },
+   "layout": "no photo: question centred, big faint '?' and a comment cue as fillers, source small at the bottom",
+   "slide": 3
+  }
+ ],
+ "layout": {
+  "cover": {
+   "note": "whole page headline, photo 0 darkened behind it"
+  },
+  "story": {
+   "variant": "photo background + text panel",
+   "font": 46,
+   "panel_h": 573,
+   "points": 2,
+   "sents": [
+    "Gatecrasher hosted 25,000 clubbers at Sheffield's Don Valley Stadium for its Millennium Eve event.",
+    "Performances across the night included sets from Paul Oakenfold, Sasha, Paul Van Dyk, Judge Jules and Sonique."
+   ],
+   "empty_px": 0,
+   "empty_pct": 0.0,
+   "photo_index": 1,
+   "photo_ratio": 1.0,
+   "focus_y": 0.2,
+   "focus_x": 0.5,
+   "zoom": 1.0,
+   "focus_how": "Gemini: faces at this height"
+  },
+  "final": {
+   "note": "no photo: full-screen question in the centre, big faint '?' and a comment cue as fillers"
+  }
+ },
+ "mentions": [
+  "@thechemicalbrothers"
+ ],
+ "hashtags": "#electronicmusic #thechemicalbrothers #paulvandyk #dj #hrtzculture",
+ "caption": "Gatecrasher marks 26 years since Don Valley Millennium Eve party\n\nGatecrasher drew 25,000 people to Sheffield's Don Valley Stadium to celebrate New Year's Eve in 1999. The event featured the Tensile 1 tent structure alongside performances by Sasha, Sonique and The Chemical Brothers.\n\nWhich set would you prefer to hear: Paul Oakenfold or Paul Van Dyk?\n\nIn this story: @thechemicalbrothers\n\nSource: The Star - https://www.thestar.co.uk/retro/remembering-gatecrashers-epic-millennium-eve-party-at-don-valley-9517142\nPhotos: Deezer\n\nFollow @hrtzculture for more.\n\n#electronicmusic #thechemicalbrothers #paulvandyk #dj #hrtzculture",
+ "caption_facebook": "Gatecrasher marks 26 years since Don Valley Millennium Eve party\n\nGatecrasher drew 25,000 people to Sheffield's Don Valley Stadium to celebrate New Year's Eve in 1999. The event featured the Tensile 1 tent structure alongside performances by Sasha, Sonique and The Chemical Brothers.\n\nWhich set would you prefer to hear: Paul Oakenfold or Paul Van Dyk?\n\nIn this story: The Chemical Brothers\n\nSource: The Star - https://www.thestar.co.uk/retro/remembering-gatecrashers-epic-millennium-eve-party-at-don-valley-9517142\nPhotos: Deezer\n\nFollow HRTZ CULTURE for more.\n\n#electronicmusic #thechemicalbrothers #paulvandyk"
+}
